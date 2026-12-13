@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% import "aktionen.html" as aktionen with context %}
+{% block titel %}Monatsbericht {{ monat }}{% endblock %}
+{% macro betrag(b) %}<td class="zahl">{{ b|pm(true) }}</td>{% endmacro %}{# Veränderung: +/− und farbig #}
+{% macro betrag_immer(b) %}<td class="zahl {{ 'plus' if b > 0 else 'minus' if b < 0 else '' }}">{{ b|euro }}</td>{% endmacro %}
+
+{% block inhalt %}
+<h1>Monatsbericht {{ monat }} – {{ "offen" if offen else "abgeschlossen" }}</h1>
+
+<div class="leiste">
+  <form method="get"><label>Monat
+    <select name="m" onchange="this.form.submit()">
+      {% for m in monate|reverse %}<option{% if m == monat %} selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select></label></form>
+  {% if monat == letzter %}
+  <form method="post" action="{{ url_for('wieder_oeffnen') }}" class="inline"
+        onsubmit="return grundFragen(this, 'wieder geöffnet (Monat)')">
+    <input type="hidden" name="monat" value="{{ monat }}"><input type="hidden" name="grund">
+    <button>Monat wieder öffnen</button>
+  </form>
+  <span class="hinweis">Nur der zuletzt abgeschlossene Monat kann wieder geöffnet werden. Ältere Einträge unten stornieren.</span>
+  {% endif %}
+</div>
+
+<form method="get" action="{{ url_for('monat_export') }}" class="leiste">
+  <input type="hidden" name="m" value="{{ monat }}">
+  <button class="haupt">Monatsübersicht als Excel-Datei</button>
+  <button class="haupt" formaction="{{ url_for('monat_pdf') }}" title="Kontoauszüge zusammengefasst – für Rückfragen und Plenum">… als PDF</button>
+  <button formaction="{{ url_for('monat_pdf') }}" name="vollstaendig" value="1" title="Jede einzelne Buchung, jede Person auf eigener Seite">… als PDF (vollständig)</button>
+  <label><input type="checkbox" name="details" checked> Details</label>
+  <label><input type="checkbox" name="personen" checked> Kontoauszug je Person</label>
+  <label><input type="checkbox" name="statistik" checked> Statistik</label>
+  {% if offen %}<span class="hinweis">Monat ist noch offen – die Datei ist dann als „vorläufig“ markiert.</span>{% endif %}
+</form>
+
+<h2 id="kontostaende">Kontostände</h2>
+<table>
+  <thead><tr><th>Person</th><th class="zahl">Ende Vormonat</th><th class="zahl">{{ "aktuell" if offen else "Ende " ~ monat }}</th><th class="zahl">Veränderung</th></tr></thead>
+  <tbody>
+  {% for n in personen %}<tr><td>{{ n }}</td>{{ betrag_immer(vorher[n]) }}{{ betrag_immer(nachher[n]) }}{{ betrag(nachher[n] - vorher[n]) }}</tr>{% endfor %}
+  <tr><td><i>Spendentopf</i></td>{{ betrag_immer(vorher[SPENDENTOPF]) }}{{ betrag_immer(nachher[SPENDENTOPF]) }}{{ betrag(nachher[SPENDENTOPF] - vorher[SPENDENTOPF]) }}</tr>
+  </tbody>
+</table>
+
+<h2 id="details">Details: Woraus setzt sich die Veränderung zusammen?</h2>
+<table>
+  <thead><tr><th>Person</th><th class="zahl">ausgelegt</th>{% for k in kategorien %}<th class="zahl">{{ k }}</th>{% endfor %}
+    <th class="zahl">Zahlungen</th><th class="zahl">Sonstiges</th><th class="zahl">Veränderung</th></tr></thead>
+  <tbody>
+  {% for n in personen %}{% set d = details[n] %}
+    <tr><td>{{ n }}</td>{{ betrag(d.ausgelegt) }}{% for k in kategorien %}{{ betrag(d.kategorien.get(k, 0)) }}{% endfor %}
+      {{ betrag(d.zahlungen) }}{{ betrag(d.sonstiges) }}<td class="zahl"><b>{{ d.summe|pm }}</b></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="hinweis">Kategorien: Minus = eigener Kostenanteil, Plus = Gutschrift aus Einnahmen. Sonstiges = Stornos, Umbuchungen.</p>
+
+<h2 id="eintraege">Einträge</h2>
+{% set titel = {"ausgaben": "Ausgaben", "zahlungen": "Zahlungen", "spenden": "Spenden (+ eingegangen / − direkt vom Spendenkonto ausgezahlt)", "einnahmen": "Einnahmen"} %}
+{% set kopf = {"ausgaben": ("", "bezahlt von", "Kategorie", "Kommentar"),
+               "zahlungen": ("Datum", "Person", "", "Notiz"),
+               "spenden": ("Datum", "Spender / Empfänger", "", "Zweck"),
+               "einnahmen": ("Datum", "von", "Kategorie", "Kommentar")} %}
+{% for tabelle, zeilen in eintraege.items() if zeilen %}
+<h3>{{ titel[tabelle] }} ({{ zeilen|length }}) – Summe {{ zeilen|map(attribute="betrag")|map("bruch_euro_zahl")|sum|euro }}</h3>
+{% set spenden_zeilen = zeilen|selectattr("spende")|list %}
+{% if spenden_zeilen %}<p class="hinweis">davon aus Spenden ({{ spenden_zeilen|length }}, gelb markiert):
+  {{ spenden_zeilen|map(attribute="betrag")|map("bruch_euro_zahl")|sum|euro }}</p>{% endif %}
+<table>
+  <thead><tr>{% for k in kopf[tabelle] %}{% if loop.index == 4 and tabelle == "ausgaben" %}<th>Wer trägt die Kosten</th>{% endif %}<th>{{ k }}</th>{% endfor %}<th class="zahl">Betrag</th><th></th></tr></thead>
+  {% for z in zeilen %}
+  <tr{% if z.spende %} class="spende"{% endif %}>
+    <td>{{ z.datum|datum if z.datum else "" }}</td>
+    <td>{{ z.ausgelegt_von or z.person or z.spender or z.von or "" }}</td>
+    <td>{{ z.kategorie or "" }}</td>
+    {% if tabelle == "ausgaben" %}<td>{% if z.spende %}<b>Spende</b> – Spendentopf erstattet{% else %}{{ z.aufteilung }}{% endif %}</td>{% endif %}
+    <td>{{ z.kommentar or z.notiz or z.zweck or "" }}</td>
+    <td class="zahl">{{ z.betrag|bruch_euro }}</td>
+    <td>{{ aktionen.knopf(tabelle, z.id, offen, stornierte) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="hinweis">Keine Einträge in diesem Monat.</p>
+{% endfor %}
+
+{% if stornos %}
+<h3>Stornos in diesem Monat ({{ stornos|length }})</h3>
+<table>
+  {% for s in stornos %}
+  <tr><td>{{ titel[s.tabelle] }} #{{ s.eintrag }}</td><td>{{ s.grund }}</td>
+    <td>{% if offen %}{{ aktionen.knopf("stornos", s.id, offen, stornierte) }}{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<h2 id="kontoauszuege">Kontoauszüge <span class="hinweis">(auf den Namen klicken zum Aufklappen)</span></h2>
+{% for n in personen %}
+<details>
+  <summary>{{ n }} – Veränderung {{ details[n].summe|pm }}</summary>
+  <table style="margin: 6px 0 12px 16px">
+    {% for p in kontoauszuege[n] %}
+      <tr><td>{{ p.art }}</td><td>{{ p.kategorie }}</td><td>{{ p.text }}</td><td class="zahl">{{ p.betrag|pm }}</td></tr>
+    {% else %}<tr><td class="hinweis">keine Buchungen</td></tr>{% endfor %}
+  </table>
+</details>
+{% endfor %}
+{% endblock %}

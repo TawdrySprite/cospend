@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titel %}Protokoll{% endblock %}
+{% block inhalt %}
+<h1>Protokoll</h1>
+<p class="hinweis">Jede Änderung, neueste zuerst. Gelöschte Einträge bleiben hier mit ihrem alten Inhalt lesbar.
+   Beträge sind für die Anzeige gerundet.</p>
+
+<form method="get" class="leiste">
+  <label>Aktion <select name="aktion"><option value="">alle</option>
+    {% for a in aktionen %}<option{% if a == aktion %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+  <label>geändert im <select name="monat"><option value="">jedem Monat</option>
+    {% for m in monate %}<option{% if m == monat %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+  <label>Suche <input name="suche" value="{{ suche }}" placeholder="z. B. Ben oder Versicherung"></label>
+  <button>Filtern</button>
+  {% if aktion or monat or suche %}<a href="{{ url_for('protokoll') }}">alle zeigen</a>{% endif %}
+  <span class="hinweis">{{ anzahl }} von {{ gesamt }} Einträgen{% if anzahl > zeilen|length %}, die neuesten {{ zeilen|length }} angezeigt{% endif %}</span>
+</form>
+
+<table>
+  <thead><tr><th>Zeitpunkt</th><th>Aktion</th><th>Was</th><th>Alt</th><th>Neu</th><th>Grund</th></tr></thead>
+  <tbody>
+  {% for z in zeilen %}
+    <tr><td style="white-space:nowrap">{{ z.zeitpunkt.replace("T", " ") }}</td><td>{{ z.aktion }}</td><td>{{ z.was }}</td>
+      <td class="hinweis">{{ z.alt }}</td><td class="hinweis">{{ z.neu }}</td><td>{{ z.grund }}</td></tr>
+  {% else %}<tr><td colspan="6" class="hinweis">Keine Einträge.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

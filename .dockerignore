@@ -1,0 +1,12 @@
+# Nur Programm und requirements.txt gehören ins Bild – nie Daten, Tests oder fertige Versionen
+daten/
+*.db
+*.xlsx
+.env
+CoSpend-Programm*/
+versionen/
+tests/
+docs/
+.git/
+**/__pycache__/
+.pytest_cache/

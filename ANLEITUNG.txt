@@ -1,0 +1,122 @@
+CoSpend 2.2.0 – Kasse für die gemeinsamen Ausgaben der WG
+===========================================================
+
+NEU IN 2.2.0
+  Die Seite „Einrichtung“ gibt es nicht mehr. Alles steht jetzt dort, wo man es braucht:
+    Aktueller Monat     – Stand und Monatsabschluss (früher „Kasse“)
+    Personen            – Startwerte (ganz am Anfang), neue Person in der letzten
+                          Tabellenzeile, „Bearbeiten…“ je Person (Umbenennen, Einzug,
+                          Startsaldo, Auszug, Endabrechnung, Löschen), Kontrolle Startbestand
+    Anteile             – unten die Kategorien
+    Auto                – „+ Neues Fahrzeug“; auf der Fahrzeugseite „Bearbeiten…“
+                          (Name, Halter, Verschleiß, km-Stand zu Beginn, Löschen)
+    Kontobuch           – eigener Menüpunkt
+    Berichte            – Monatsberichte, Zum Teilen, Statistik, Protokoll
+    Backup              – Sicherung erstellen
+  Reifen o. Ä. aus Spenden: unter Spendenausgaben eintragen, als Kategorie das Auto wählen.
+
+NEU IN 2.1.1
+  Ausgaben dürfen ein Minus haben, z. B. für Pfand: Die Person hat Geld für
+  die WG bekommen und wird belastet; alle mit Anteil an der Kategorie
+  bekommen ihren Teil gutgeschrieben.
+
+NEU IN 2.1.0
+  Unter „Eintragen“ gibt es wieder vier getrennte Masken:
+    Ausgaben          – nur Ausgaben: Person, Kategorie, Betrag, Kommentar
+    Geldeingänge      – Von wem = Person → Zahlung; GmbH, Verein … → Einnahme,
+                        verrechnet nach dem Schlüssel der Kategorie (ohne Spenden)
+    Spendeneinnahmen  – Spenden in den Spendentopf
+    Spendenausgaben   – aus Spenden bezahlt: Person bekommt es erstattet, oder
+                        „Spendenkonto (direkt)“. Der Tag ist hier immer Pflicht.
+  Beim ersten Start legt CoSpend eine Sicherung an und ergänzt die Datenbank
+  um den Tag bei Spendenausgaben.
+
+STARTEN
+  Doppelklick auf  start.bat
+  Ein schwarzes Fenster geht auf, kurz danach öffnet sich CoSpend im Browser
+  (Adresse: http://127.0.0.1:5000). Falls der Browser nicht von selbst aufgeht:
+  diese Adresse von Hand eingeben.
+
+NEU: ANMELDEN (LOGIN)
+  Der Browser fragt jetzt nach Benutzername und Passwort.
+  Beim ersten Start legt CoSpend die Datei  daten\zugang.ini  an und erzeugt
+  zufällige Passwörter. Sie stehen auch im schwarzen Fenster.
+    [oberflaeche]  Benutzer „kasse“ – für den Browser
+    [api]          Benutzer „api“   – für Swagger und andere Programme
+  Ein Passwort ändern: zugang.ini mit dem Editor öffnen, Passwort ändern,
+  speichern, CoSpend neu starten.
+  zugang.ini nicht weitergeben und nicht in einen öffentlichen Ordner legen.
+
+BEENDEN
+  Das schwarze Fenster schließen. (Den Browser-Tab zu schließen reicht nicht.)
+
+VON VERSION 1.1.0 (ODER 1.0.0) UMSTEIGEN
+  1. Die alte Version beenden (ihr schwarzes Fenster schließen).
+  2. Den Ordner „daten“ aus dem alten Ordner in diesen Ordner kopieren
+     (den leeren Ordner „daten“ hier dabei ersetzen).
+  3. Hier start.bat doppelklicken. Beim ersten Start wird die Datenbank auf
+     den neuen Stand gebracht; vorher legt CoSpend automatisch eine Sicherung
+     „vor-programm-update“ in daten\sicherungen an.
+  Der alte Ordner bleibt unverändert. Zum Zurückgehen dort wieder starten
+  (dann aber mit den alten Daten von vor dem Umstieg).
+  Alle Versionen benutzen Port 5000: nicht gleichzeitig starten.
+
+NEU IN 2.0.0 (für dich als Nutzer sieht alles aus wie in 1.1.0)
+  - Login für den Browser (siehe oben).
+  - Innen neu gebaut: Die Seiten sprechen nur noch über eine Schnittstelle
+    (REST-API) mit dem Programm. Andere Programme können dieselbe
+    Schnittstelle benutzen.
+  - Swagger: http://127.0.0.1:5000/api/docs  zeigt alle Funktionen der
+    Schnittstelle und lässt sie ausprobieren (Login mit dem Zugang [api]).
+    Vorsicht: „Try it out“ ändert die echten Daten.
+  - Datenbank-Änderungen laufen jetzt über nummerierte Migrationen
+    (mit Sicherung vorher, ganz oder gar nicht).
+  - Docker: siehe docs\DOCKER.md.
+  - Dokumentation im Ordner docs:
+      ARCHITEKTUR.md    – wie das Programm aufgebaut ist
+      DATENBANK.md      – jede Tabelle und Spalte mit Begründung
+      SCHEMA_AENDERN.md – wie man die Datenbank ändert
+      API.md            – die Schnittstelle
+      DOCKER.md         – CoSpend im Container
+
+WO LIEGEN DIE DATEN?
+  daten\wg_kasse.db          – alle Einträge (wird beim ersten Start angelegt)
+  daten\zugang.ini           – die Zugangsdaten (siehe oben)
+  daten\sicherungen\         – Sicherungen, automatisch bei jedem Monatsabschluss
+                               und vor jedem Programm-Update
+  Den Ordner „daten“ regelmäßig sichern (z. B. mit einem Cloud-Ordner synchronisieren).
+  Wichtig: CoSpend nicht gleichzeitig auf zwei Rechnern mit derselben Datei
+  benutzen – sonst überschreiben sich die Änderungen.
+
+AUF EINEN ANDEREN RECHNER UMZIEHEN
+  Den ganzen Ordner „CoSpend-Programm-v2.0.0“ kopieren (mit dem Ordner „daten“).
+  Es muss nichts installiert werden. Der Ordner darf überall liegen,
+  auch auf einem USB-Stick.
+
+VORAUSSETZUNGEN
+  Windows 10 oder 11 (64 Bit) und irgendein Browser (Firefox, Chrome, Edge, …).
+  Python und alle Bibliotheken sind im Ordner enthalten.
+
+WENN ES NICHT STARTET
+  - „Address already in use“ / Port 5000 belegt: CoSpend läuft schon
+    (anderes schwarzes Fenster suchen) – oder ein anderes Programm nutzt Port 5000.
+  - Windows-Meldung „Der Computer wurde durch Windows geschützt“: auf
+    „Weitere Informationen“ → „Trotzdem ausführen“ klicken.
+  - Passwort vergessen: steht in daten\zugang.ini.
+  - Firmen-/Schulrechner mit strenger Anwendungssteuerung können einzelne
+    Programmdateien blockieren; dann bitte einen privaten Rechner verwenden.
+
+INHALT DES ORDNERS
+  start.bat       – startet CoSpend
+  wg_kasse\       – das Programm (Oberfläche, Schnittstelle, Logik, Datenbank)
+  python\         – Python 3.14.10 (eingebettete Fassung von python.org)
+  bibliotheken\   – Flask, waitress (Server), Swagger UI, openpyxl (Excel),
+                    fpdf2 (PDF), Pillow (Bilder) u. a.
+  docs\           – Dokumentation
+  daten\          – deine Daten (anfangs leer)
+  Dockerfile, docker-compose.yml, requirements.txt – nur für Docker
+
+LIZENZEN
+  Python: python\LICENSE.txt. Die Bibliotheken bringen ihre Lizenzen in
+  bibliotheken\*.dist-info mit. Schrift DejaVu Sans: freie Lizenz
+  (Bitstream Vera / DejaVu), siehe https://dejavu-fonts.github.io/License.html

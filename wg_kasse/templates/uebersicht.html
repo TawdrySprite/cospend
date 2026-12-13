@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titel %}Aktueller Stand{% endblock %}
+{% macro betrag(b, fett=false) %}<td class="zahl {{ 'plus' if b > 0 else 'minus' if b < 0 else '' }}">{% if fett %}<b>{{ b|euro }}</b>{% else %}{{ b|euro }}{% endif %}</td>{% endmacro %}
+
+{% block inhalt %}
+<h1>Aktueller Stand – offener Monat {{ offener_monat }}</h1>
+
+<table>
+  <thead><tr><th>Person</th><th class="zahl">Stand {{ letzter or "Start" }}</th><th class="zahl">Veränderung</th><th class="zahl">Stand aktuell</th><th></th></tr></thead>
+  <tbody>
+  {% for p in personen %}
+    <tr><td>{{ p.name }}</td>{{ betrag(p.vorher) }}<td class="zahl">{{ (p.jetzt - p.vorher)|pm }}</td>{{ betrag(p.jetzt, true) }}<td class="hinweis">{{ p.status }}</td></tr>
+  {% endfor %}
+  <tr><td><i>Spendentopf</i></td>{{ betrag(topf_vorher) }}<td class="zahl">{{ (topf_jetzt - topf_vorher)|pm }}</td>{{ betrag(topf_jetzt, true) }}<td></td></tr>
+  </tbody>
+</table>
+<p class="hinweis">Plus = Guthaben, Minus = Schulden. „Stand aktuell“ enthält alles, was bisher eingetragen ist.</p>
+
+<h2>Kontrolle gegen Revolut</h2>
+{% if kontrollfehler %}
+  <div class="meldung fehler">{{ kontrollfehler }}</div>
+{% else %}
+  <p>Auf dem Revolut-Konto (Hauptkonto + Spenden-Unterkonto) müssen jetzt <b>{{ revolut|euro }}</b> liegen,
+     davon im Spenden-Unterkonto <b>{{ topf_jetzt|euro }}</b>.</p>
+  <p class="hinweis">Die einzelnen Kontostände sind exakt (auch Bruchteile von Cents). Addiert man die gerundeten
+     Anzeigewerte von Hand, kann die Summe um wenige Cent abweichen.</p>
+{% endif %}
+
+<h2>Monat {{ offener_monat }} abschließen</h2>
+<table class="checkliste">
+  <tr><th colspan="2">Eingetragen in {{ offener_monat }}</th></tr>
+  {% for art, a in arten.items() %}
+  <tr><td><a href="{{ url_for('eintragen', art=art) }}">{{ a.titel }}</a></td>
+      <td class="zahl">{% if anzahl[art] %}{{ anzahl[art] }}{% else %}<span class="hinweis">noch keine</span>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+<p>{% if offene_haken %}<span class="hinweis">Kontobuch:</span> <b>{{ offene_haken }}</b> Buchung(en) in {{ offener_monat }}
+     noch nicht mit Revolut abgehakt – <a href="{{ url_for('kontobuch') }}">zum Kontobuch</a>.
+   {% else %}<span class="hinweis">Kontobuch:</span> alle Buchungen in {{ offener_monat }} abgehakt ✓{% endif %}
+   {% if unterkonto_diff >= 0.005 %}<br>Noch <b>{{ unterkonto_diff|euro }}</b> aufs Spenden-Unterkonto übertragen –
+     <a href="{{ url_for('kontobuch', konto='spenden') }}">Übertrag eintragen</a>.
+   {% elif unterkonto_diff <= -0.005 %}<br>Noch <b>{{ (-unterkonto_diff)|euro }}</b> vom Spenden-Unterkonto zurück aufs
+     Hauptkonto übertragen – <a href="{{ url_for('kontobuch', konto='spenden') }}">Übertrag eintragen</a>.{% endif %}</p>
+{% if auto_faellig %}
+  <div class="meldung fehler">Quartalsende: <b>Autoabrechnung fällig</b> für {{ auto_faellig|join(", ") }} –
+    <a href="{{ url_for('fahrzeuge') }}">jetzt abrechnen</a> (vor dem Abschluss, denn gebucht wird in diesem Monat).</div>
+{% endif %}
+{% if endabrechnung_moeglich %}
+  <p class="hinweis">Endabrechnung möglich für {{ endabrechnung_moeglich|join(", ") }} –
+    siehe <a href="{{ url_for('personen') }}">Personen</a>.</p>
+{% endif %}
+<form method="post" action="{{ url_for('abschliessen') }}"
+      onsubmit="return confirm('Monat {{ offener_monat }} wirklich abschließen? Danach ist er gesperrt.')">
+  <input type="hidden" name="monat" value="{{ offener_monat }}">
+  <p><label><input type="checkbox" name="revolut_verglichen" required>
+     Ich habe den Revolut-Stand verglichen: <b>{{ revolut|euro }}</b> (davon Spenden-Unterkonto {{ topf_jetzt|euro }})</label></p>
+  <button class="haupt"{% if kontrollfehler %} disabled{% endif %}>Monat {{ offener_monat }} abschließen</button>
+</form>
+{% endblock %}

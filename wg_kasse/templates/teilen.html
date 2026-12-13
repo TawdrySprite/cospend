@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titel %}Zum Teilen{% endblock %}
+{% block inhalt %}
+<h1>Zum Teilen – Bilder für die Gruppe</h1>
+<p class="hinweis">Genau diese Bilder werden gespeichert. Einfach speichern und in die Telegram-Gruppe schicken.
+  Vorbelegt ist der zuletzt abgeschlossene Monat.</p>
+
+<form method="get" class="leiste">
+  <label>Monat <select name="m" onchange="this.form.submit()">
+    {% for m in monate|reverse %}<option{% if m == monat %} selected{% endif %}>{{ m }}</option>{% endfor %}
+  </select></label>
+  {% if offen %}<span class="meldung fehler" style="margin:0">Monat {{ monat }} ist noch offen – die Bilder sind als „vorläufig“ markiert.</span>{% endif %}
+</form>
+
+<div class="teilen">
+  <section>
+    <h2>Kontostände</h2>
+    <img id="bild-kontostaende" src="{{ url_for('teilen_bild', art='kontostaende', m=monat) }}" alt="Kontostände {{ monat }}" onload="this.width = this.naturalWidth / 2">
+    <p><a class="knopf haupt" href="{{ url_for('teilen_bild', art='kontostaende', m=monat, download=1) }}">Als Bild speichern (PNG)</a></p>
+  </section>
+  <section>
+    <h2>Anteile</h2>
+    <img id="bild-anteile" src="{{ url_for('teilen_bild', art='anteile', m=monat) }}" alt="Anteile {{ monat }}" onload="this.width = this.naturalWidth / 2">
+    <p><a class="knopf haupt" href="{{ url_for('teilen_bild', art='anteile', m=monat, download=1) }}">Als Bild speichern (PNG)</a></p>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block titel %}Anteile{% endblock %}
+{% block inhalt %}
+<h1>Anteile ab {{ monat }}</h1>
+
+<form method="get" class="leiste">
+  <label>Gültig ab
+    <select name="monat" onchange="this.form.submit()">
+      {% for m in monate %}<option{% if m == monat %} selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select>
+  </label>
+  <span class="hinweis">Änderungen gelten ab diesem Monat, nie rückwirkend. 0 = zahlt nichts, 100 = voller Anteil.</span>
+</form>
+
+{% if personen and kategorien %}
+<form method="post">
+  <input type="hidden" name="monat" value="{{ monat }}">
+  {# alle Kategorie-Spalten gleich breit (Wunsch der WG, v1.1) – so breit, dass der längste Name hineinpasst #}
+  {% set breite = [7, (kategorien|map("length")|max) * 0.62 + 1.5]|max %}
+  <table class="eingabe anteile" style="table-layout:fixed;width:{{ 10 + kategorien|length * breite }}em">
+    <colgroup><col style="width:10em">{% for k in kategorien %}<col style="width:{{ breite }}em">{% endfor %}</colgroup>
+    <thead><tr><th>Person</th>{% for k in kategorien %}<th style="white-space:normal;text-align:center">{{ k }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for p in personen %}
+      <tr><td style="padding:5px 8px">{{ p }}</td>
+        {% for k in kategorien %}
+          {% set feld = p ~ "|" ~ k %}
+          <td{% if feld in fehlerfelder %} style="background:#fdecea"{% endif %}><input name="{{ feld }}"
+              value="{{ eingaben.get(feld, aktuell[k].get(p, 0)|int) }}" inputmode="numeric" style="width:100%;box-sizing:border-box;text-align:right"></td>
+        {% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><th>Summe</th>{% for k in kategorien %}<th class="zahl">{{ aktuell[k].values()|sum|int }}</th>{% endfor %}</tr></tfoot>
+  </table>
+  <div class="leiste"><button class="haupt">Änderungen speichern</button>
+    <span class="hinweis">Gespeichert werden nur Felder, die sich geändert haben.</span></div>
+</form>
+
+{% if offene_aenderungen %}
+<h2>Änderungen in offenen Monaten</h2>
+<p class="hinweis">Ein falsch eingetragener Anteil lässt sich zurücknehmen, solange sein Monat offen ist –
+  dann gilt wieder der Wert davor.</p>
+<table>
+  <thead><tr><th>ab</th><th>Person</th><th>Kategorie</th><th class="zahl">vorher</th><th class="zahl">neu</th><th></th></tr></thead>
+  <tbody>{% for a in offene_aenderungen %}
+    <tr><td>{{ a.gueltig_ab }}</td><td>{{ a.person }}</td><td>{{ a.kategorie }}</td>
+      <td class="zahl">{{ a.davor if a.davor is not none else "–" }}</td><td class="zahl">{{ a.wert }}</td>
+      <td><form method="post" class="inline" onsubmit='return confirm({{ ("Anteil " ~ a.person ~ " / " ~ a.kategorie ~ " ab " ~ a.gueltig_ab ~ " zurücknehmen?")|tojson }})'>
+        <input type="hidden" name="aktion" value="zuruecknehmen"><input type="hidden" name="monat" value="{{ monat }}">
+        <input type="hidden" name="person" value="{{ a.person }}"><input type="hidden" name="kategorie" value="{{ a.kategorie }}">
+        <input type="hidden" name="gueltig_ab" value="{{ a.gueltig_ab }}">
+        <button class="klein">zurücknehmen</button></form></td></tr>
+  {% endfor %}</tbody>
+</table>
+{% endif %}
+{% else %}
+<p>Erst {% if not personen %}Personen unter <a href="{{ url_for('personen') }}">Personen</a>{% endif %}
+  {%- if not personen and not kategorien %} und {% endif %}
+  {%- if not kategorien %}Kategorien unten auf dieser Seite{% endif %} anlegen.</p>
+{% endif %}
+
+{# ---------------------------------------------------------------- Kategorien (bis v2.1 in der Einrichtung) #}
+<details class="aktion" id="kategorien"{% if not kategorie_liste or request.args.get("offen") == "kategorien" %} open{% endif %}>
+<summary>Kategorien ({{ kategorie_liste|length }}) – anlegen, umbenennen, aktiv/inaktiv…</summary>
+{% if kategorie_liste %}
+<table>
+  <thead><tr><th>Kategorie</th><th>Status</th><th></th><th>im Fahrtenbuch auswählbar</th><th></th></tr></thead>
+  {% for k in kategorie_liste %}
+  <tr><td>{{ k.name }}</td><td>{{ "aktiv" if k.aktiv else "inaktiv" }}</td>
+    <td><form method="post" action="{{ url_for('kategorien') }}" class="inline"><input type="hidden" name="aktion" value="kategorie_aktiv">
+      <input type="hidden" name="name" value="{{ k.name }}"><input type="hidden" name="aktiv" value="{{ 0 if k.aktiv else 1 }}">
+      <button class="klein">{{ "inaktiv setzen" if k.aktiv else "aktiv setzen" }}</button></form></td>
+    <td style="text-align:center">{% if k.fahrzeug %}<span class="hinweis">Fahrzeug</span>{% else %}
+      <form method="post" action="{{ url_for('kategorien') }}" class="inline"><input type="hidden" name="aktion" value="kategorie_fahrtenbuch">
+        <input type="hidden" name="name" value="{{ k.name }}"><input type="hidden" name="fahrtenbuch" value="{{ 0 if k.fahrtenbuch else 1 }}">
+        <input type="checkbox" class="fahrtenbuch" title="gilt für alle Fahrzeuge"{% if k.fahrtenbuch %} checked{% endif %} onchange="this.form.submit()">
+      </form>{% endif %}</td>
+    <td><details class="aktion"><summary>Umbenennen…</summary>
+      <form method="post" action="{{ url_for('kategorien') }}" onsubmit='return confirm({{ ("Kategorie " ~ k.name ~ " umbenennen? Der Name ändert sich überall, auch in abgeschlossenen Monaten. Beträge bleiben gleich.")|tojson }})'>
+        <input type="hidden" name="aktion" value="kategorie_umbenennen"><input type="hidden" name="name" value="{{ k.name }}">
+        neuer Name <input name="neuer_name" value="{{ k.name }}" required style="width:12em">
+        <button class="klein">umbenennen</button>
+      </form></details></td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+<form method="post" action="{{ url_for('kategorien') }}">
+  <input type="hidden" name="aktion" value="kategorien">
+  <textarea name="kategorien" rows="4" cols="40" placeholder="Neue Kategorien, eine pro Zeile"></textarea><br>
+  <button class="haupt">Kategorien anlegen</button>
+  <span class="hinweis">Kategorien für Fahrzeuge („Auto (Name)“) entstehen automatisch beim Anlegen unter Auto.</span>
+</form>
+</details>
+{% endblock %}

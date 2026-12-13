@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block titel %}Personen{% endblock %}
+{% block inhalt %}
+<h1>Personen</h1>
+
+{# ---------------------------------------------------------------- Startwerte (bis v2.1 in der Einrichtung) #}
+{% if not startmonat %}
+<h2>Zuerst: Startwerte</h2>
+<p>Ab welchem Monat führt CoSpend die Kasse, und wie viel lag zu diesem Zeitpunkt im Spendentopf?</p>
+<form method="post" class="leiste">
+  <input type="hidden" name="aktion" value="start">
+  <label>Startmonat <input type="month" name="startmonat" required></label>
+  <label>Spendentopf zum Start <input name="spendentopf" placeholder="0,00" style="width:9em;text-align:right"></label>
+  <button class="haupt">Speichern</button>
+</form>
+<p class="hinweis">Danach legst du hier die Personen an, unter <b>Anteile</b> die Kategorien und den Schlüssel,
+   unter <b>Auto</b> die Fahrzeuge.</p>
+{% else %}
+
+{% if abgeschlossen %}
+<p class="hinweis">Start: <b>{{ startmonat }}</b> · Spendentopf zum Start: <b>{{ spendentopf|euro }}</b>
+   (nach dem ersten Monatsabschluss nicht mehr änderbar)</p>
+{% else %}
+<details class="aktion"{% if not zeilen %} open{% endif %}><summary>Startwerte: Start {{ startmonat }} · Spendentopf zum Start {{ spendentopf|euro }} – ändern…</summary>
+<form method="post" class="leiste">
+  <input type="hidden" name="aktion" value="start">
+  <label>Startmonat <input type="month" name="startmonat" value="{{ startmonat }}" required></label>
+  <label>Spendentopf zum Start <input name="spendentopf" value="{{ spendentopf|euro }}" style="width:9em;text-align:right"></label>
+  <button class="haupt">Speichern</button>
+  <span class="hinweis">änderbar bis zum ersten Monatsabschluss</span>
+</form></details>
+{% endif %}
+
+<p class="hinweis">Auszug in zwei Schritten: <b>1. Auszug</b> (ab dem Folgemonat kein Schlüssel mehr, Konto bleibt offen) –
+   <b>2. Endabrechnung</b> (Konto wird geschlossen; erst wenn der Auszugsmonat abgeschlossen ist und der Saldo ausgeglichen ist).
+   Beides findest du unter „Bearbeiten…“.</p>
+
+{# Das Formular für die letzte Zeile steht außerhalb der Tabelle; die Felder gehören über form="neueperson" dazu. #}
+<form method="post" id="neueperson"><input type="hidden" name="aktion" value="personen"></form>
+<table id="personen">
+  <thead><tr><th>Name</th><th>eingezogen</th><th>ausgezogen</th><th>Status</th><th class="zahl">Kontostand</th><th>Bearbeiten</th></tr></thead>
+  <tbody>
+  {% for z in zeilen %}{% set p = z %}
+  <tr>
+    <td><b>{{ p.name }}</b></td>
+    <td>{{ p.eingezogen }}</td>
+    <td>{{ p.ausgezogen or "" }}</td>
+    <td>{% if p.endabgerechnet %}endabgerechnet {{ p.endabgerechnet }}{% elif p.ausgezogen %}ausgezogen, Konto offen
+        {%- if z.endabrechnung_moeglich %}<br><span class="hinweis">Endabrechnung jetzt möglich</span>
+        {%- else %}<br><span class="hinweis">Endabrechnung nach Abschluss von {{ p.ausgezogen }}</span>{% endif %}
+      {%- else %}wohnt hier{% endif %}
+      {% for fz, km in z.km.items() %}<br><span class="hinweis">{{ km|km }} km mit {{ fz }} noch nicht abgerechnet</span>{% endfor %}</td>
+    <td class="zahl {{ 'plus' if z.stand > 0 else 'minus' if z.stand < 0 else '' }}">{{ z.stand|euro }}</td>
+    <td>
+      {# Rückfrage-Texte mit |tojson: so stören Zeichen wie ' im Namen (Jo'Anne) das JavaScript nicht #}
+      <details class="aktion bearbeiten"><summary>Bearbeiten…</summary>
+        <form method="post" onsubmit='return confirm({{ (p.name ~ " umbenennen? Der Name ändert sich überall, auch in abgeschlossenen Monaten. Beträge bleiben gleich.")|tojson }})'>
+          <input type="hidden" name="aktion" value="umbenennen"><input type="hidden" name="name" value="{{ p.name }}">
+          <b>Umbenennen:</b> neuer Name <input name="neuer_name" value="{{ p.name }}" required style="width:10em">
+          <button class="klein">umbenennen</button>
+        </form>
+        {% if p.eingezogen >= offen_ab and not p.endabgerechnet %}
+        <form method="post">
+          <input type="hidden" name="aktion" value="einzug"><input type="hidden" name="name" value="{{ p.name }}">
+          <b>Einzugsmonat:</b> eingezogen ab <select name="monat">{% for m in einzugsmonate %}<option{% if m == p.eingezogen %} selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+          <button class="klein">ändern</button>
+        </form>
+        {% endif %}
+        {% if vor_erstem_abschluss %}
+        <form method="post">
+          <input type="hidden" name="aktion" value="startsaldo"><input type="hidden" name="name" value="{{ p.name }}">
+          <b>Startsaldo:</b> <input name="startsaldo" value="{{ p.startsaldo|euro }}" style="width:8em;text-align:right">
+          <button class="klein">ändern</button>
+        </form>
+        {% endif %}
+        {% if not p.ausgezogen %}
+        <form method="post" onsubmit='return confirm({{ ("Auszug für " ~ p.name ~ " eintragen?")|tojson }})'>
+          <input type="hidden" name="aktion" value="auszug"><input type="hidden" name="name" value="{{ p.name }}">
+          <b>Auszug:</b> letzter Monat, in dem {{ p.name }} hier wohnt:
+          <select name="monat">{% for m in auszugsmonate %}<option>{{ m }}</option>{% endfor %}</select>
+          <button class="klein">Auszug eintragen</button>
+        </form>
+        {% elif not p.endabgerechnet %}
+          {% if z.endabrechnung_moeglich %}
+          <form method="post">
+            <input type="hidden" name="aktion" value="endabrechnung"><input type="hidden" name="name" value="{{ p.name }}">
+            <b>Endabrechnung:</b> Konto schließen
+            {% if z.km %}<label class="hinweis"><input type="checkbox" name="auto_trotzdem"> Auto-Hinweis bewusst übergehen</label>{% endif %}
+            <button class="klein haupt">Endabrechnung</button>
+          </form>
+          {% endif %}
+          <form method="post">
+            <input type="hidden" name="aktion" value="auszug_zurueck"><input type="hidden" name="name" value="{{ p.name }}">
+            <b>Auszug zurücknehmen</b> ({{ p.name }} wohnt doch weiter hier)
+            <button class="klein">zurücknehmen</button>
+          </form>
+        {% endif %}
+        {% if z.loeschbar %}
+        <form method="post" onsubmit='return confirm({{ (p.name ~ " wirklich löschen?")|tojson }})'>
+          <input type="hidden" name="aktion" value="loeschen"><input type="hidden" name="name" value="{{ p.name }}">
+          <b>Löschen</b> <span class="hinweis">(nur weil {{ p.name }} noch nirgends vorkommt)</span>
+          <button class="klein gefahr">Löschen</button>
+        </form>
+        {% endif %}
+      </details>
+    </td>
+  </tr>
+  {% endfor %}
+  <tr class="neu">
+    <td><input name="name" form="neueperson" value="{{ neu_name }}" placeholder="Name der neuen Person" autocomplete="off" required style="width:12em"></td>
+    <td class="hinweis">ab {{ offen_ab }}</td>
+    <td></td>
+    <td class="hinweis">neu</td>
+    <td class="zahl">{% if vor_erstem_abschluss %}<input name="startsaldo" form="neueperson" value="{{ neu_saldo }}"
+          placeholder="Startsaldo 0,00" style="width:9em;text-align:right">{% endif %}</td>
+    <td><button form="neueperson" class="klein haupt">+ Hinzufügen</button></td>
+  </tr>
+  </tbody>
+</table>
+<p class="hinweis">Neue Personen sind ab dem offenen Monat eingezogen (änderbar unter „Bearbeiten…“) – danach unter
+   <a href="{{ url_for('anteile') }}">Anteile</a> ihre Anteile eintragen.
+   {% if vor_erstem_abschluss %}Startsaldo: Plus = Guthaben, Minus = Schulden (Stand aus der alten Abrechnung).{% endif %}
+   „Löschen“ gibt es nur für Personen, die noch nirgends vorkommen (z. B. bei einem Tippfehler im Namen).
+   Startsalden lassen sich nur vor dem ersten Monatsabschluss ändern, der Einzugsmonat nur, solange er offen ist
+   (die Anteile ab dem Einzug wandern mit).</p>
+
+{# ---------------------------------------------------------------- Kontrolle Startbestand (bis v2.1 Einrichtung) #}
+<details class="aktion" id="startbestand"><summary>Kontrolle Startbestand…</summary>
+<p>Summe aller Startsalden + Spendentopf = <b>{{ start_summe|euro }}</b>.
+   Das muss dem Revolut-Stand (Hauptkonto + Spenden-Unterkonto) zum Start entsprechen.</p>
+<form method="post" class="leiste">
+  <input type="hidden" name="aktion" value="unterkonto_start">
+  <label>Davon lag zum Start auf dem <b>Spenden-Unterkonto</b>
+    <input name="betrag" value="{{ unterkonto_start|euro }}" style="width:9em;text-align:right"></label>
+  <button>Speichern</button>
+  <span class="hinweis">Hauptkonto zum Start = {{ (start_summe - unterkonto_start)|euro }}. Nur für das Kontobuch
+    (Vergleich mit den beiden Revolut-Auszügen) – an den Kontoständen ändert das nichts.</span>
+</form>
+</details>
+{% endif %}
+{% endblock %}

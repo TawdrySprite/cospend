@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titel %}Stornieren{% endblock %}
+{% block inhalt %}
+<h1>Stornieren – Vorschau</h1>
+<p>Dieser Eintrag wird im offenen Monat <b>{{ offener_monat }}</b> exakt rückgängig gemacht
+   (mit den Anteilen von damals). Der ursprüngliche Monat bleibt unverändert.</p>
+
+<table>
+  {% for k, v in alt.items() if k not in ("id", "teile") and v not in (None, "") %}
+    <tr><th>{{ k }}</th><td>{{ v|bruch_euro if k == "betrag" else v }}</td></tr>
+  {% endfor %}
+</table>
+
+<h2>So ändern sich die Kontostände</h2>
+<table>
+  {% for konto, b in wirkung.items()|sort %}
+    <tr><td>{% if konto == SPENDENTOPF %}<i>{{ konto }}</i>{% else %}{{ konto }}{% endif %}</td>
+      <td class="zahl">{{ b|pm }}</td></tr>
+  {% endfor %}
+</table>
+
+<form method="post" action="{{ url_for('stornieren') }}" class="leiste">
+  <input type="hidden" name="tabelle" value="{{ tabelle }}"><input type="hidden" name="nr" value="{{ nr }}">
+  <input type="hidden" name="zurueck" value="{{ zurueck }}">
+  <label>Grund (steht im Protokoll) <input name="grund" required style="width:24em" autofocus></label>
+  <button class="haupt">Stornieren</button>
+  <a href="{{ zurueck }}">Abbrechen</a>
+</form>
+<p class="hinweis">Danach den richtigen Eintrag im offenen Monat neu eintragen.</p>
+{% endblock %}

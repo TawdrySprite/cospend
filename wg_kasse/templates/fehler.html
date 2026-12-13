@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titel %}Problem{% endblock %}
+{% block inhalt %}
+<h1>Diese Seite kann gerade nicht berechnet werden</h1>
+<div class="meldung fehler">{{ text }}</div>
+<p>Die Daten sind nicht verloren. Meist fehlt ein Anteil: Eine Ausgabe gehört zu einer Kategorie, in der im
+   betreffenden Monat niemand einen Anteil über 0 hat.</p>
+<p>So geht es weiter:</p>
+<ul>
+  <li><a href="{{ url_for('anteile') }}">Anteile</a> prüfen und für die genannte Kategorie wieder Anteile eintragen,</li>
+  <li>oder die betroffene Buchung unter <a href="{{ url_for('eintragen', art='ausgaben') }}">Ausgaben</a> ändern,</li>
+  <li>im <a href="{{ url_for('protokoll') }}">Protokoll</a> nachsehen, was zuletzt geändert wurde.</li>
+</ul>
+{% endblock %}

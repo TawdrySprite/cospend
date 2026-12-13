@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% import "felder.html" as felder with context %}
+{% block titel %}{{ fz.name }}{% endblock %}
+{% macro loeschknopf(tabelle, nr, erlaubt, hinweis="") -%}
+  {%- if erlaubt -%}
+  <form method="post" action="{{ url_for('fahrzeug_loeschen', name=fz.name) }}" class="inline"
+        onsubmit="return confirm('Diesen Eintrag löschen?{{ hinweis }}')">
+    <input type="hidden" name="tabelle" value="{{ tabelle }}"><input type="hidden" name="nr" value="{{ nr }}">
+    <input type="hidden" name="teil" value="{{ teil }}"><button class="klein">Löschen</button></form>
+  {%- else -%}<span class="hinweis">abgerechnet</span>{%- endif -%}
+{%- endmacro %}
+
+{% block inhalt %}
+<h1 style="display:inline-block;margin-right:16px">{{ fz.name }}</h1>
+<details class="aktion bearbeiten" id="fahrzeugbearbeiten"><summary>Bearbeiten…</summary>
+  <form method="post" action="{{ url_for('fahrzeug_bearbeiten', name=fz.name) }}"
+        onsubmit='return confirm({{ ("Änderungen an " ~ fz.name ~ " speichern? Halter und Verschleiß gelten ab der nächsten Abrechnung, gebuchte Abrechnungen bleiben unverändert.")|tojson }})'>
+    <input type="hidden" name="aktion" value="aendern"><input type="hidden" name="teil" value="{{ teil }}">
+    <table>
+      <tr><td>Name</td><td><input name="neuer_name" value="{{ fz.name }}" required style="width:12em">
+        {% if fz.kategorie == "Auto (" ~ fz.name ~ ")" %}<span class="hinweis">die Kategorie „{{ fz.kategorie }}“ wird mit umbenannt</span>{% endif %}</td></tr>
+      <tr><td>Halter</td><td><select name="halter"><option value="">– keiner –</option>
+        {% for p in personen %}<option{% if p == fz.halter %} selected{% endif %}>{{ p }}</option>{% endfor %}
+        {% if fz.halter and fz.halter not in personen %}<option selected>{{ fz.halter }}</option>{% endif %}</select></td></tr>
+      <tr><td>Verschleißpauschale €/km</td><td><input name="verschleiss" style="width:9em"
+          value="{{ fz.verschleiss_pro_km|zahl if fz.verschleiss_pro_km else '' }}" placeholder="leer = keine">
+        <span class="hinweis">nur mit Halter</span></td></tr>
+      <tr><td>km-Stand zu Beginn</td><td>{% if letzter_km == fz.km_start %}{# keine Fahrt: jede Fahrt endet über dem Start #}<input name="km_start"
+          value="{{ fz.km_start }}" inputmode="numeric" style="width:9em">{% else %}<input type="hidden" name="km_start"
+          value="{{ fz.km_start }}">{{ fz.km_start }} <span class="hinweis">(nicht mehr änderbar – es gibt schon Fahrten)</span>{% endif %}</td></tr>
+    </table>
+    <button class="klein haupt">Änderungen speichern</button>
+    <span class="hinweis">Halter und Verschleiß gelten ab der nächsten Abrechnung (für deren ganzen Zeitraum).
+      Texte schon gebuchter Abrechnungen behalten den alten Namen.</span>
+  </form>
+  {% if fz.loeschbar %}
+  <form method="post" action="{{ url_for('fahrzeug_bearbeiten', name=fz.name) }}"
+        onsubmit='return confirm({{ ("Fahrzeug " ~ fz.name ~ " löschen?")|tojson }})'>
+    <input type="hidden" name="aktion" value="loeschen">
+    <b>Löschen</b> <span class="hinweis">(geht nur, solange noch nichts eingetragen ist)</span>
+    <button class="klein gefahr">Löschen</button>
+  </form>
+  {% endif %}
+</details>
+<p class="hinweis">Kategorie {{ fz.kategorie }} · Halter {{ fz.halter or "keiner" }}
+  {%- if fz.verschleiss_pro_km %} · Verschleiß {{ fz.verschleiss_pro_km|euro }}/km{% endif %}
+  · km-Stand zu Beginn {{ fz.km_start }} · abgerechnet bis {{ abgerechnet_bis or "noch nie" }}</p>
+
+<div class="reiter">
+  {% for schluessel, titel in reiter %}
+    {% if schluessel == teil %}<b>{{ titel }}</b>{% else %}<a href="{{ url_for('fahrzeug', name=fz.name, teil=schluessel) }}">{{ titel }}</a>{% endif %}
+  {% endfor %}
+</div>
+
+{% if teil != "abrechnung" %}
+<h2>{{ arten[teil].titel }} – eintragen</h2>
+{% if teil == "fahrten" %}<p class="hinweis"><b>km-Stand Anfang</b> ist immer das Ende der vorigen Fahrt (zum Vergleich mit dem Fahrtenbuch;
+  stimmt er nicht, die vorige Fahrt korrigieren).
+  <b>Für wen</b> war die Fahrt: Personen oder Kategorien (z. B. Hausprojekt, Hühner) – die km werden gleichmäßig auf sie verteilt.
+  Wer nur jemanden fährt, wird nicht eingetragen. Mehr als 5? Ganz rechts im Tabellenkopf auf „+“ klicken.</p>
+<span id="letzterkm" data-km="{{ letzter_km }}" hidden></span>{% endif %}
+{% if teil in ("fahrten", "tankungen", "sonstige") %}
+<p class="leiste"><label><b>Monat</b>
+  <input type="month" name="eintragsmonat" form="eingabeformular" value="{{ eintragsmonat }}" required></label>
+  <span class="hinweis">gilt für alle Zeilen der Tabelle</span></p>{% endif %}
+{% if teil == "fixkosten" %}<p class="hinweis">Einmal eintragen, z. B. Versicherung für 2027 (gültig 2027-01 bis 2027-12).
+  Jede Abrechnung verrechnet nur den Teil, der in ihren Zeitraum fällt.</p>{% endif %}
+{% if teil == "sonstige" %}<p class="hinweis">Reifen, Reparatur, TÜV … werden wie Tanken nach den gefahrenen km
+  im Abrechnungszeitraum verteilt.</p>{% endif %}
+{{ felder.eingabetabelle(spalten, zeilen, fehler, {"teil": teil}, "wgkasse-entwurf:auto:" ~ fz.name ~ ":" ~ teil) }}
+
+<h2>Gespeichert ({{ gespeichert|length }})</h2>
+{% if gespeichert %}
+<table>
+  {% if teil == "fahrten" %}
+    <thead><tr><th>Monat</th><th class="zahl">km-Stand Anfang</th><th class="zahl">km-Stand Ende</th><th class="zahl">gefahren</th><th>Für wen</th><th></th></tr></thead>
+    {% for z in gespeichert %}
+      <tr><td>{{ z.datum[:7] }}</td><td class="zahl">{{ z.km_anfang if z.km_anfang is not none else "?" }}</td><td class="zahl">{{ z.km_ende }}</td>
+        <td class="zahl">{{ z.gefahren if z.gefahren is not none else "?" }}</td>
+        <td>{{ z.mitfahrer|join(", ") }}</td>
+        <td>{{ loeschknopf("fahrten", z.id, z.loeschbar, " Die km dieser Fahrt werden dann der nächsten Fahrt zugerechnet.") }}</td></tr>
+    {% endfor %}
+  {% elif teil == "tankungen" %}
+    <thead><tr><th>Monat</th><th>bezahlt von</th><th class="zahl">Betrag</th><th>Kommentar</th><th></th></tr></thead>
+    {% for z in gespeichert %}
+      <tr><td>{{ z.datum[:7] }}</td><td>{{ z.bezahlt_von }}</td><td class="zahl">{{ z.betrag|bruch_euro }}</td><td>{{ z.kommentar }}</td>
+        <td>{{ loeschknopf("tankungen", z.id, z.loeschbar) }}</td></tr>
+    {% endfor %}
+  {% elif teil == "fixkosten" %}
+    <thead><tr><th>Bezeichnung</th><th class="zahl">Betrag</th><th>bezahlt von</th><th>gültig</th><th class="zahl">noch nicht verrechnet</th><th></th></tr></thead>
+    {% for z in gespeichert %}
+      <tr><td>{{ z.bezeichnung }}</td><td class="zahl">{{ z.betrag|bruch_euro }}</td><td>{{ z.bezahlt_von }}</td>
+        <td>{{ z.gueltig_von }} bis {{ z.gueltig_bis }}</td><td class="zahl">{{ z.rest|euro }}</td>
+        <td>{{ loeschknopf("fixkosten", z.id, z.loeschbar) }}</td></tr>
+    {% endfor %}
+  {% else %}
+    <thead><tr><th>Monat</th><th>Bezeichnung</th><th>bezahlt von</th><th class="zahl">Betrag</th><th></th></tr></thead>
+    {% for z in gespeichert %}
+      <tr><td>{{ z.datum[:7] }}</td><td>{{ z.bezeichnung }}</td><td>{{ z.bezahlt_von }}</td><td class="zahl">{{ z.betrag|bruch_euro }}</td>
+
+        <td>{{ loeschknopf("sonstige_fahrzeugkosten", z.id, z.loeschbar) }}</td></tr>
+    {% endfor %}
+  {% endif %}
+</table>
+{% else %}<p class="hinweis">Noch nichts.</p>{% endif %}
+
+{% else %}{# ------------------------------------------------ Reiter "Abrechnung" #}
+<h2>Abrechnung – Zeitraum wählen</h2>
+<form method="get" class="leiste">
+  <input type="hidden" name="teil" value="abrechnung">
+  <label>von <input type="month" name="von" value="{{ vorschlag_von }}"></label>
+  <label>bis <input type="month" name="bis" value="{{ vorschlag_bis }}"></label>
+  <button>Vorschau berechnen</button>
+  <span class="hinweis">Vorschlag: der nächste Zeitraum nach der letzten Abrechnung. Für eine Zwischenabrechnung (z. B. bei Auszug) einfach kürzer wählen.</span>
+</form>
+
+{% if vorschau_fehler %}<div class="meldung fehler">{{ vorschau_fehler }}</div>{% endif %}
+{% if vorschau %}
+<h3>Vorschau {{ vorschau.von }} bis {{ vorschau.bis }} (noch nichts gebucht)</h3>
+<p>Gefahren: <b>{{ vorschau.gesamt_km|km }} km</b> · Kosten (Tanken + Fixkosten-Anteile): <b>{{ vorschau.kostenpool|euro }}</b>
+   · Preis pro km: <b>{{ "%.4f"|format(vorschau.preis_pro_km)|replace(".", ",") }} €</b>
+   {%- if vorschau.verschleiss %} · Verschleiß an {{ fz.halter }}: <b>{{ vorschau.verschleiss|euro }}</b>{% endif %}</p>
+<table style="display:inline-table;vertical-align:top;margin-right:24px">
+  <thead><tr><th>Nutzer</th><th class="zahl">km</th></tr></thead>
+  {% for n, k in vorschau.km.items()|sort(attribute=1, reverse=true) %}<tr><td>{{ n }}</td><td class="zahl">{{ k|km }}</td></tr>{% endfor %}
+</table>
+<table style="display:inline-table;vertical-align:top">
+  <thead><tr><th>Konto</th><th class="zahl">Wirkung auf den Kontostand</th></tr></thead>
+  {% for n, b in vorschau.wirkung.items()|sort %}<tr><td>{{ n }}</td><td class="zahl">{{ b|pm }}</td></tr>{% endfor %}
+</table>
+<h3>Buchungen, die entstehen ({{ vorschau.ausgaben|length }})</h3>
+<table>
+  {% for a in vorschau.ausgaben %}<tr><td>{{ a.kommentar }}</td><td>{{ a.ausgelegt_von }}</td><td class="zahl">{{ a.betrag|euro }}</td></tr>{% endfor %}
+</table>
+<form method="post" action="{{ url_for('fahrzeug_abrechnen', name=fz.name) }}"
+      onsubmit='return confirm({{ ("Zeitraum " ~ vorschau.von ~ " bis " ~ vorschau.bis ~ " abrechnen und im Monat " ~ vorschau.bis ~ " buchen?")|tojson }})'>
+  <input type="hidden" name="von" value="{{ vorschau.von }}"><input type="hidden" name="bis" value="{{ vorschau.bis }}">
+  <button class="haupt">Abrechnen und buchen</button>
+  <a href="{{ url_for('fahrzeug_export', name=fz.name, von=vorschau.von, bis=vorschau.bis) }}">Vorschau als Excel-Datei</a>
+  · <a href="{{ url_for('fahrzeug_export', name=fz.name, von=vorschau.von, bis=vorschau.bis, format='pdf') }}">als PDF</a>
+</form>
+{% endif %}
+
+<h3>Bisherige Abrechnungen</h3>
+{% if abrechnungen %}
+<table>
+  {% for a in abrechnungen %}<tr><td>{{ a.von }} bis {{ a.bis }}</td><td class="hinweis">erstellt {{ a.erstellt_am.replace("T", " ") }}</td>
+    <td><a href="{{ url_for('fahrzeug_export', name=fz.name, von=a.von, bis=a.bis) }}">als Excel-Datei</a>
+      · <a href="{{ url_for('fahrzeug_export', name=fz.name, von=a.von, bis=a.bis, format='pdf') }}">als PDF</a></td>
+    <td>{% if loop.last %}<form method="post" action="{{ url_for('fahrzeug_aufheben', name=fz.name) }}" class="inline"
+        onsubmit="return grundFragen(this, 'aufgehoben (Abrechnung)')"><input type="hidden" name="grund">
+        <button class="klein">Aufheben</button></form>{% endif %}</td></tr>{% endfor %}
+</table>
+<p class="hinweis">Aufheben geht nur für die letzte Abrechnung und nur, solange ihr Buchungsmonat offen ist.</p>
+{% else %}<p class="hinweis">Noch keine.</p>{% endif %}
+{% endif %}
+{% endblock %}
+
+
+{% block skript %}{% if teil != "abrechnung" %}{% include "tabelle_js.html" %}{% endif %}{% endblock %}

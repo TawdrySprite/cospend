@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% import "aktionen.html" as aktionen with context %}
+{% import "felder.html" as felder with context %}
+{% block titel %}{{ titel }}{% endblock %}
+
+{% block inhalt %}
+<h1>{{ titel }}</h1>
+{% if art == "ausgaben" %}
+<p class="hinweis">Eine <b>Person</b> hat etwas für die WG ausgelegt und bekommt den Betrag gutgeschrieben;
+  verteilt wird nach dem Schlüssel der <b>Kategorie</b>.
+  <b>Mit Minus</b> (z. B. Pfand zurück): die Person hat Geld für die WG bekommen – sie wird belastet, alle
+  anderen bekommen ihren Anteil gutgeschrieben. Was die Spenden bezahlen, gehört unter
+  <a href="{{ url_for('eintragen', art='spendenausgaben') }}">Spendenausgaben</a>.
+  Sonderfälle als mehrere Zeilen eintragen und im Kommentar erklären.</p>
+{% elif art == "geldeingaenge" %}
+<p class="hinweis">Geld, das auf dem Konto eingegangen ist (ohne Spenden). Eine Art muss man nicht wählen:
+  <b>Von wem</b> = eine <b>Person</b> → Zahlung an ihr Konto (mit Minus: an die Person zurückgezahlt) ·
+  jemand anderes (<b>GmbH, Verein</b> …) → Einnahme, gutgeschrieben nach dem Schlüssel der <b>Kategorie</b>.
+  Spenden gehören unter <a href="{{ url_for('eintragen', art='spendeneinnahmen') }}">Spendeneinnahmen</a>.</p>
+{% elif art == "spendeneinnahmen" %}
+<p class="hinweis">Eingegangene Spenden – sie gehen in den <b>Spendentopf</b>. Spender und Zweck sind freiwillig
+  (leer = anonym).</p>
+{% else %}
+<p class="hinweis">Alles, was aus den Spenden bezahlt wird. Der <b>Tag</b> ist immer Pflicht.
+  <b>Person</b>: hat ausgelegt und bekommt es erstattet, der <b>Spendentopf</b> trägt die Kosten ·
+  <b>„{{ DIREKT_VOM_KONTO }}“</b>: direkt vom Spenden-Unterkonto bezahlt – niemand bekommt etwas erstattet,
+  nur der Spendentopf wird kleiner (Tag laut Kontoauszug).
+  Die Kategorie ist freiwillig und zählt nur für die Statistik.</p>
+{% endif %}
+
+<form method="get" class="leiste">
+  <label>Monat
+    <select name="monat" onchange="this.form.submit()">
+      {% for m in monate %}<option{% if m == monat %} selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if not offen %}<span class="hinweis">Dieser Monat ist abgeschlossen. Falsche Einträge unten stornieren
+    und im offenen Monat richtig neu eintragen.</span>{% endif %}
+</form>
+
+<datalist id="geber-liste">{% for g in geber %}<option value="{{ g }}">{% endfor %}</datalist>
+
+{% if offen %}
+  {{ felder.eingabetabelle(spalten, zeilen, fehler, {"monat": monat}, "wgkasse-entwurf:" ~ art ~ ":" ~ monat) }}
+{% endif %}
+
+<h2>Bereits eingetragen in {{ monat }} ({{ gespeichert|length }}) – Summe {{ summe|euro }}</h2>
+{% if gespeichert %}
+<p class="hinweis">Die zuletzt eingetragenen stehen oben.</p>
+<table id="gespeichert">
+  <thead><tr><th>#</th>{% for f, name, a in spalten %}<th>{{ name }}</th>{% endfor %}<th></th></tr></thead>
+  <tbody>
+  {% for z in gespeichert %}
+    {# Die Liste mischt mehrere Tabellen – die Nummer allein ist nicht eindeutig #}
+    {% set schluessel = z.tabelle ~ "-" ~ z.id %}
+    <tr id="anzeige-{{ schluessel }}">
+      <td class="hinweis">{{ loop.revindex }}</td>
+      {% for f, name, a in spalten %}
+        {% if a == "betrag" %}<td class="zahl">{{ z[f]|bruch_euro }}</td>
+        {% elif a == "datum" %}<td>{{ z[f]|datum if z[f] else "" }}</td>
+        {% elif a == "haken" %}<td style="text-align:center">{{ "✓" if z[f] else "" }}</td>
+        {% else %}<td>{{ z[f] }}</td>{% endif %}
+      {% endfor %}
+      <td style="white-space:nowrap">
+        {% if offen %}<button type="button" class="klein" onclick='bearbeiten({{ schluessel|tojson }}, true)'>Bearbeiten</button>{% endif %}
+        {{ aktionen.knopf(z.tabelle, z.id, offen, stornierte) }}</td>
+    </tr>
+    {% if offen %}
+    <tr id="bearbeiten-{{ schluessel }}" hidden>
+      <td class="hinweis">{{ loop.revindex }}</td>
+      <td colspan="{{ spalten|length + 1 }}">
+        <form method="post" action="{{ url_for('aendern', art=art, nr=z.id) }}" class="leiste" style="margin:4px 0">
+          <input type="hidden" name="monat" value="{{ monat }}"><input type="hidden" name="tabelle" value="{{ z.tabelle }}">
+          <table class="eingabe" style="margin:0"><tr>
+          {% for f, name, a in spalten %}
+            {% set wert = z[f]|eingabe_betrag if a == "betrag" else ((z[f]|datum if z[f] else "") if a == "datum" else z[f]) %}
+            <td>{{ felder.feld(f, a, wert) }}</td>
+          {% endfor %}</tr></table>
+          <button class="haupt klein">Speichern</button>
+          <button type="button" class="klein" onclick='bearbeiten({{ schluessel|tojson }}, false)'>Abbrechen</button>
+        </form>
+      </td>
+    </tr>
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="hinweis">Noch nichts.</p>{% endif %}
+{% endblock %}
+
+{% block skript %}{% include "tabelle_js.html" %}{% endblock %}

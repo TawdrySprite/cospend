@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block titel %}Gemeinsame Abrechnung{% endblock %}
+{% block inhalt %}
+<h1>Gemeinsame Abrechnung aller Fahrzeuge</h1>
+
+{% if not fahrzeuge %}
+<p>Noch kein Fahrzeug angelegt. <a href="{{ url_for('fahrzeug_neu') }}">+ Neues Fahrzeug</a> anlegen
+  (auch oben in der Leiste unter „Auto“).</p>
+{% else %}
+<table>
+  <thead><tr><th>Fahrzeug</th><th>abgerechnet bis</th><th>nächster Zeitraum</th><th></th></tr></thead>
+  <tbody>
+  {% for f in fahrzeuge %}
+    <tr><td><a href="{{ url_for('fahrzeug', name=f.name) }}"><b>{{ f.name }}</b></a></td>
+      <td>{{ f.letzte_bis or "noch nie" }}</td>
+      <td>{{ f.vorschlag_von }} bis {{ f.vorschlag_bis }}</td>
+      <td><a href="{{ url_for('fahrzeug', name=f.name, teil='abrechnung') }}">nur dieses abrechnen</a></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Zeitraum wählen</h2>
+<form method="get" class="leiste">
+  <label>von <input type="month" name="von" value="{{ von }}"></label>
+  <label>bis <input type="month" name="bis" value="{{ bis }}"></label>
+  <button>Vorschau berechnen</button>
+  <span class="hinweis">Alle Fahrzeuge werden für denselben Zeitraum abgerechnet – ganz oder gar nicht.
+    Einzelne Fahrzeuge (z. B. Zwischenabrechnung bei Auszug) über „nur dieses abrechnen“.</span>
+</form>
+
+{% if fehler %}
+  <div class="meldung fehler">
+    {% for name, text in fehler.items() %}<b>{{ name }}:</b> {{ text }}<br>{% endfor %}
+    Solange es hier Probleme gibt, kann nicht gemeinsam abgerechnet werden.
+  </div>
+{% endif %}
+
+{% if ergebnisse %}
+<h3>Vorschau {{ von }} bis {{ bis }} (noch nichts gebucht)</h3>
+<table>
+  <thead><tr><th>Fahrzeug</th><th class="zahl">km</th><th class="zahl">Kosten</th><th class="zahl">Preis pro km</th><th class="zahl">Verschleiß</th></tr></thead>
+  {% for name, e in ergebnisse.items() %}
+    <tr><td>{{ name }}</td><td class="zahl">{{ e.gesamt_km|km }}</td><td class="zahl">{{ e.kostenpool|euro }}</td>
+      <td class="zahl">{{ "%.4f"|format(e.preis_pro_km)|replace(".", ",") }} €</td><td class="zahl">{{ e.verschleiss|euro if e.verschleiss else "–" }}</td></tr>
+  {% endfor %}
+</table>
+
+<h3>Wirkung auf die Kontostände</h3>
+<table>
+  <thead><tr><th>Konto</th>{% for name in ergebnisse %}<th class="zahl">{{ name }}</th>{% endfor %}<th class="zahl">Summe</th></tr></thead>
+  {% for konto, summe in gesamt.items()|sort %}
+    <tr><td>{{ konto }}</td>
+      {% for name, e in ergebnisse.items() %}{% set b = e.wirkung.get(konto, 0) %}
+        <td class="zahl">{{ b|pm(true) }}</td>{% endfor %}
+      <td class="zahl"><b>{{ summe|pm }}</b></td></tr>
+  {% endfor %}
+</table>
+<p class="hinweis">Plus = Gutschrift (z. B. wer getankt oder die Versicherung bezahlt hat), Minus = Kostenanteil.</p>
+
+{% if not fehler %}
+<form method="post" action="{{ url_for('alle_abrechnen') }}" class="leiste"
+      onsubmit='return confirm({{ ("Alle Fahrzeuge für " ~ von ~ " bis " ~ bis ~ " abrechnen und im Monat " ~ bis ~ " buchen?")|tojson }})'>
+  <input type="hidden" name="von" value="{{ von }}"><input type="hidden" name="bis" value="{{ bis }}">
+  <button class="haupt">Alle abrechnen und buchen</button>
+  <a href="{{ url_for('alle_export', von=von, bis=bis) }}">als Excel-Datei</a>
+  · <a href="{{ url_for('alle_export', von=von, bis=bis, format='pdf') }}">als PDF</a>
+</form>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

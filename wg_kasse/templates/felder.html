@@ -1,0 +1,92 @@
+{# Ein Eingabefeld in einer Tabellenzeile. Feldarten:
+   person, zahler (Personen + Spendenkonto direkt), geber (Von wem: Vorschläge + freier Text),
+   kategorie, mitfahrer ("Für wen": Personen + Kategorien), km_anfang, betrag, haken (Kästchen),
+   datum (Tag im gewählten Monat), datum_frei (TT.MM. oder TT.MM.JJJJ), zahl, monat, text #}
+{% macro feld(feld, art, wert) -%}
+  {%- if art == "person" -%}
+    <select name="{{ feld }}"><option value=""></option>
+      {%- for p in personen %}<option{% if p == wert %} selected{% endif %}>{{ p }}</option>{% endfor -%}
+    </select>
+  {%- elif art == "zahler" -%}{# Ausgaben: eine Person hat ausgelegt – oder es ging direkt vom Spendenkonto #}
+    <select name="{{ feld }}" class="zahler"><option value=""></option>
+      <optgroup label="ausgelegt von">
+      {%- for p in personen %}<option{% if p == wert %} selected{% endif %}>{{ p }}</option>{% endfor -%}
+      </optgroup>
+      <optgroup label="niemand hat ausgelegt">
+      <option{% if wert == DIREKT_VOM_KONTO %} selected{% endif %}>{{ DIREKT_VOM_KONTO }}</option>
+      </optgroup>
+    </select>
+  {%- elif art == "geber" -%}{# Geldeingänge: Person -> Zahlung, sonst Einnahme; Vorschläge aus der Liste #}
+    <input name="{{ feld }}" value="{{ wert or '' }}" list="geber-liste" autocomplete="off" placeholder="Person, GmbH, Verein …" style="min-width:14em">
+  {%- elif art == "haken" -%}{# Ein Kästchen schickt der Browser nur mit, wenn es angehakt ist – deshalb
+       steht der Wert in einem versteckten Feld daneben ("ja" oder leer), so bleiben die Zeilen in der Reihe #}
+    <input type="hidden" name="{{ feld }}" value="{{ 'ja' if wert else '' }}"><input type="checkbox" class="haken"
+      {%- if wert %} checked{% endif %} onchange="this.previousElementSibling.value = this.checked ? 'ja' : ''">
+  {%- elif art == "kategorie_optional" -%}{# Spendenausgaben: hier auch Auto-Kategorien (z. B. Reifen aus Spenden) #}
+    <select name="{{ feld }}"><option value="">– ohne Kategorie –</option>
+      {%- for k in kategorien %}<option{% if k == wert %} selected{% endif %}>{{ k }}</option>{% endfor -%}
+      {%- if auto_kategorien %}<optgroup label="Autos">
+        {%- for k in auto_kategorien %}<option{% if k == wert %} selected{% endif %}>{{ k }}</option>{% endfor -%}
+      </optgroup>{% endif -%}
+    </select>
+  {%- elif art == "kategorie" -%}
+    <select name="{{ feld }}"><option value=""></option>
+      {%- for k in kategorien %}<option{% if k == wert %} selected{% endif %}>{{ k }}</option>{% endfor -%}
+    </select>
+  {%- elif art == "mitfahrer" -%}
+    <select name="{{ feld }}"><option value=""></option>
+      <optgroup label="Personen">{% for p in personen %}<option{% if p == wert %} selected{% endif %}>{{ p }}</option>{% endfor %}</optgroup>
+      <optgroup label="Kategorien">{% for k in kategorien %}<option{% if k == wert %} selected{% endif %}>{{ k }}</option>{% endfor %}</optgroup>
+    </select>
+  {%- elif art == "betrag" -%}
+    <input name="{{ feld }}" value="{{ wert or '' }}" inputmode="decimal" autocomplete="off" class="betrag" style="text-align:right">
+  {%- elif art == "datum" -%}
+    <input name="{{ feld }}" value="{{ wert or '' }}" autocomplete="off" placeholder="Tag" style="width:5em">
+  {%- elif art == "datum_frei" -%}
+    <input name="{{ feld }}" value="{{ wert or '' }}" autocomplete="off" placeholder="TT.MM." style="width:7em">
+  {%- elif art == "km_anfang" -%}{# nur Anzeige: immer das Ende der vorigen Fahrt (ändert sich, wenn diese korrigiert wird) #}
+    <span class="km-anfang"></span>
+  {%- elif art == "zahl" -%}
+    <input name="{{ feld }}" value="{{ wert if wert is not none else '' }}" inputmode="numeric" autocomplete="off" style="text-align:right;width:8em">
+  {%- elif art == "monat" -%}
+    <input type="month" name="{{ feld }}" value="{{ wert or '' }}">
+  {%- else -%}
+    <input name="{{ feld }}" value="{{ wert or '' }}" autocomplete="off">
+  {%- endif -%}
+{%- endmacro %}
+
+{# Die Eingabetabelle (wie Excel): ganz oder gar nicht, mit Entwurf.
+   versteckt: zusätzliche versteckte Felder {name: wert}; entwurf: Schlüssel für den Entwurf im Browser. #}
+{% macro eingabetabelle(spalten, zeilen, fehler, versteckt, entwurf, aktion="") -%}
+<div class="meldung ok" id="entwurfhinweis" hidden>
+  Nicht gespeicherte Zeilen von vorhin wurden wiederhergestellt (Entwurf).
+  <button type="button" class="klein" id="entwurfverwerfen">Entwurf verwerfen</button>
+</div>
+<form method="post" id="eingabeformular"{% if aktion %} action="{{ aktion }}"{% endif %}>
+  {% for name, wert in versteckt.items() %}<input type="hidden" name="{{ name }}" value="{{ wert }}">{% endfor %}
+  <table class="eingabe" id="eingabe" data-entwurf="{{ entwurf }}"
+         data-gespeichert="{{ 1 if request.args.get('gespeichert') else 0 }}">
+    <thead><tr><th>#</th>{% for f, name, a in spalten %}<th>{{ name }}</th>{% endfor %}
+      <th>{% if spalten|selectattr(2, "equalto", "mitfahrer")|list %}<button type="button" id="neuespalte" class="klein"
+          title="weitere „Für wen“-Spalte">+</button>{% endif %}</th></tr></thead>
+    <tbody>
+      {% for z in zeilen %}
+      <tr{% if loop.index0 in fehler %} class="fehler"{% endif %}>
+        <td class="nr">{{ loop.index }}</td>
+        {% for f, name, a in spalten %}<td>{{ feld(f, a, z.get(f)) }}</td>{% endfor %}
+        <td class="fehlertext">{{ fehler.get(loop.index0, "") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot><tr><td></td>{% for f, name, a in spalten %}<td class="zahl">{% if a == "betrag" %}<b id="summe">0,00 €</b>{% endif %}</td>{% endfor %}<td></td></tr></tfoot>
+  </table>
+  <template id="vorlage"><tr><td class="nr"></td>{% for f, name, a in spalten %}<td>{{ feld(f, a, None) }}</td>{% endfor %}<td class="fehlertext"></td></tr></template>
+  <div class="leiste">
+        <button type="submit" class="haupt">Alle eintragen</button>
+    <span class="hinweis">unten steht immer eine leere Zeile · Tab = nächstes Feld · Strg+Enter = alle eintragen · leere Zeilen werden ignoriert
+      · nicht gespeicherte Zeilen bleiben als Entwurf erhalten
+      {%- if spalten[0][2] == "datum" %} · Tag: „3“ reicht für den 3. des Monats{% endif %}
+      {%- if spalten[0][2] == "datum_frei" %} · Datum: „3.1.“ reicht (Jahr des offenen Monats){% endif %}</span>
+  </div>
+</form>
+{%- endmacro %}

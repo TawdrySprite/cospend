@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titel %}Backup{% endblock %}
+{% block inhalt %}
+<h1>Backup</h1>
+<p>Alle Daten liegen in einer Datei: <code>{{ db_pfad }}</code>. Bei jedem Monatsabschluss wird automatisch eine
+   Sicherung angelegt; hier kannst du jederzeit zusätzlich eine erstellen.</p>
+<form method="post" action="{{ url_for('sicherung') }}" class="leiste"><button class="haupt">Sicherung jetzt erstellen</button>
+  <span class="hinweis">Ordner: <code>{{ sicherungsordner }}</code></span></form>
+
+{% if sicherungen %}
+<h2>Letzte Sicherungen</h2>
+<table>{% for s in sicherungen %}<tr><td>{{ s.name }}</td><td class="zahl hinweis">{{ s.kb }} KB</td></tr>{% endfor %}</table>
+<p class="hinweis">Wiederherstellen: Programm beenden (schwarzes Fenster schließen), die gewünschte Sicherung nach
+   <code>{{ db_pfad }}</code> kopieren und umbenennen, Programm neu starten. Tipp: Den Sicherungsordner ab und zu
+   zusätzlich auf einen USB-Stick oder den Server kopieren.</p>
+{% else %}
+<p class="hinweis">Noch keine Sicherung vorhanden.</p>
+{% endif %}
+{% endblock %}

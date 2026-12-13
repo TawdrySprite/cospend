@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block titel %}Statistik{% endblock %}
+{% macro monatskopf() %}{% for m in anzeige %}<th class="zahl">{{ m }}{% if m == offen_ab %}<br><span class="hinweis">offen</span>{% endif %}</th>{% endfor %}{% endmacro %}
+
+{% block inhalt %}
+<h1>Statistik</h1>
+
+<h2>Ausgaben je Kategorie</h2>
+<p class="hinweis">Verglichen wird der zuletzt abgeschlossene Monat <b>{{ bezug }}</b> mit dem Vormonat und dem
+   Durchschnitt der 6 Monate davor. <span style="background:#fff3cd">Gelb</span> = mehr als 25 % über dem Durchschnitt.
+   Stornierte Ausgaben zählen nicht mit.</p>
+<table>
+  <thead><tr><th>Kategorie</th>{{ monatskopf() }}<th class="zahl">Ø 6 Monate</th><th class="zahl">zum Vormonat</th></tr></thead>
+  <tbody>
+  {% for z in zeilen + [gesamt] %}
+    <tr{% if z.auffaellig %} style="background:#fff3cd"{% endif %}>
+      <td>{% if z.name == "Gesamt" %}<b>Gesamt</b>{% else %}{{ z.name }}{% endif %}</td>
+      {% for w in z.werte %}<td class="zahl">{{ w|euro if w else "" }}</td>{% endfor %}
+      <td class="zahl">{{ z.schnitt|euro if z.schnitt else "" }}</td>
+      <td class="zahl">{{ z.aenderung|prozent }}</td>
+    </tr>
+  {% else %}<tr><td class="hinweis">Noch keine Ausgaben.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Kosten pro voller Anteil</h2>
+<p class="hinweis">So viel hat jemand mit Anteil 100 in der Kategorie gezahlt:
+   Ausgaben ÷ volle Anteile (Summe aller Anteile ÷ 100; die kleine graue Zahl).
+   Ein- und Auszüge verändern diese Zahl nicht – steigt sie, ist es wirklich teurer geworden.
+   Autos fehlen hier, dort wird nach km abgerechnet. „–“ = in dem Monat hatte niemand einen Anteil.</p>
+<table id="pro-anteil">
+  <thead><tr><th>Kategorie</th>{{ monatskopf() }}<th class="zahl">Ø 6 Monate</th><th class="zahl">zum Vormonat</th></tr></thead>
+  <tbody>
+  {% for z in pro_anteil %}
+    <tr{% if z.auffaellig %} style="background:#fff3cd"{% endif %}>
+      <td>{% if z.name == "Gesamt" %}<b>Gesamt</b>{% else %}{{ z.name }}{% endif %}</td>
+      {% for w in z.werte %}{% set k = z.koepfe[loop.index0] %}
+        <td class="zahl">{{ "–" if w is none else w|euro }}{% if k %}<br><span class="hinweis">÷ {{ k|zahl }}</span>{% endif %}</td>
+      {% endfor %}
+      <td class="zahl">{{ z.schnitt|euro if z.schnitt is not none else "" }}</td>
+      <td class="zahl">{{ z.aenderung|prozent }}</td>
+    </tr>
+  {% else %}<tr><td class="hinweis">Noch keine Ausgaben in Kategorien mit Anteilen.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h2>Wenn alle 100 eintragen würden</h2>
+<p class="hinweis">Je niedriger jemand seinen Anteil einträgt, desto mehr zahlen alle anderen.
+   <b>Ø Anteil</b> = Summe der Anteile ÷ alle, die hier wohnen (wer nichts eingetragen hat, zählt mit 0).
+   <b>tatsächlich</b> = was jemand mit 100 gezahlt hat. <b>wenn alle 100</b> = Ausgaben ÷ alle, die hier wohnen.
+   <b>Mehrkosten</b> = so viel zahlt jemand mit 100 mehr, weil nicht alle 100 haben.
+   Alles als Durchschnitt pro Monat, nur abgeschlossene Monate.</p>
+{% for t in alle_100 %}{% set tabelle = t.tabelle %}
+<h3>{{ t.titel }}</h3>
+<table class="alle-100">
+  <thead><tr><th>Kategorie</th><th class="zahl">Ø Anteil</th><th class="zahl">tatsächlich</th>
+    <th class="zahl">wenn alle 100</th><th class="zahl">Mehrkosten für 100er</th></tr></thead>
+  <tbody>
+  {% for k, z in tabelle.items() %}
+    <tr><td>{% if k == "Gesamt" %}<b>Gesamt</b>{% else %}{{ k }}{% endif %}</td>
+      <td class="zahl">{{ z.anteil|anteil_zahl if z.anteil is not none else "" }}</td>
+      <td class="zahl">{{ z.tatsaechlich|euro }}</td>
+      <td class="zahl">{{ z.wenn_alle|euro }}</td>
+      <td class="zahl">{% if z.mehr %}+{{ z.mehr|euro }} <span class="hinweis">({{ z.prozent|prozent_genau }})</span>{% else %}–{% endif %}</td>
+    </tr>
+  {% else %}<tr><td class="hinweis">Noch keine Ausgaben in Kategorien mit Anteilen.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+
+<h2>Kontostände am Monatsende</h2>
+<table>
+  <thead><tr><th>Konto</th>{{ monatskopf() }}</tr></thead>
+  <tbody>
+  {% for k in konten %}
+    <tr><td>{% if loop.last %}<i>{{ k }}</i>{% else %}{{ k }}{% endif %}</td>
+      {% for m in anzeige %}{% set b = staende[m][k] %}<td class="zahl {{ 'plus' if b > 0 else 'minus' if b < 0 else '' }}">{{ b|euro }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="hinweis">Für den offenen Monat zeigt die Spalte den aktuellen Stand.</p>
+{% endblock %}

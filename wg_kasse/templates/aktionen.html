@@ -1,0 +1,15 @@
+{# Knopf neben einem gespeicherten Eintrag:
+   offener Monat       -> "Löschen" (nur kurze Rückfrage, kein Grund nötig)
+   abgeschlossener Monat -> "Stornieren" (mit Grund) #}
+{% macro knopf(tabelle, nr, offen, stornierte) -%}
+  {%- if (tabelle, nr) in stornierte -%}
+    <span class="hinweis">storniert</span>
+  {%- elif offen -%}
+    <form method="post" action="{{ url_for('loeschen') }}" class="inline" onsubmit="return confirm('Diesen Eintrag löschen?')">
+      <input type="hidden" name="tabelle" value="{{ tabelle }}"><input type="hidden" name="nr" value="{{ nr }}">
+      <input type="hidden" name="zurueck" value="{{ request.full_path }}">
+      <button class="klein">Löschen</button></form>
+  {%- else -%}
+    <a class="klein" href="{{ url_for('storno_vorschau', tabelle=tabelle, nr=nr, zurueck=request.full_path) }}">Stornieren…</a>
+  {%- endif -%}
+{%- endmacro %}
