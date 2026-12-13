@@ -1,6 +1,6 @@
 # Das Datenbankschema ändern – Schritt für Schritt
 
-Seit Version 2.0 ist jede Änderung am Schema eine **nummerierte Migration** in `wg_kasse/migrationen.py`.
+Jede Änderung am Schema ist eine **nummerierte Migration** in `wg_kasse/migrationen.py`.
 Beim Öffnen der Datenbank führt CoSpend selbst alle Migrationen aus, die in der Datei noch fehlen. Welche das
 sind, steht in der Tabelle `schema_version`.
 
@@ -13,7 +13,7 @@ sind, steht in der Tabelle `schema_version`.
    vollständig zurückgerollt, und CoSpend meldet den Fehler.
 4. Nach jeder Migration prüft CoSpend, ob alle Verweise (`REFERENCES`) noch stimmen. Wenn nicht, wird die
    Migration zurückgerollt.
-5. Stammt die Datei aus einer **neueren** CoSpend-Version (eine unbekannte Nummer steht in `schema_version`),
+5. Stammt die Datei aus einer **neueren** CoSpend-Fassung (eine unbekannte Nummer steht in `schema_version`),
    wird sie nicht angefasst, sondern abgelehnt.
 
 ## Regeln
@@ -34,20 +34,20 @@ sind, steht in der Tabelle `schema_version`.
 Personen sollen eine Telefonnummer bekommen.
 
 ```python
-def _m6_telefon(db):
+def _m7_telefon(db):
     # Telefonnummer für Rückfragen; leer = unbekannt
     spalte_hinzufuegen(db, "personen", "telefon", "TEXT NOT NULL DEFAULT ''")
 
 MIGRATIONEN = [
     ...,
-    Migration(6, "personen.telefon: Telefonnummer", _m6_telefon),
+    Migration(7, "personen.telefon: Telefonnummer", _m7_telefon),
 ]
 ```
 
 ## Beispiel 2: Spalte entfernen
 
 ```python
-def _m7_telefon_weg(db):
+def _m8_telefon_weg(db):
     spalte_entfernen(db, "personen", "telefon")
 ```
 
@@ -64,11 +64,11 @@ Sie läuft in einer Transaktion. Wirft sie einen Fehler, bleibt alles, wie es wa
 ## Checkliste für eine Schemaänderung
 
 1. Neue Migration mit der **nächsten Nummer** in `migrationen.py` schreiben und in `MIGRATIONEN` anhängen.
-2. `datenbank.py` (Lesen/Schreiben) und gegebenenfalls `logik.py` anpassen.
-3. Wenn die Spalte über die API sichtbar sein soll: das DTO in `vertrag.py` erweitern. Für ältere Programme
+2. Den Datenzugriff in `wg_kasse/datenbank/` (Lesen/Schreiben) und gegebenenfalls `logik.py` anpassen.
+3. Wenn die Spalte über die API sichtbar sein soll: das DTO in `vertrag/dtos.py` erweitern. Für ältere Programme
    **nur neue Felder mit Vorgabewert** hinzufügen. Unbekannte Felder werden beim Lesen ignoriert.
 4. In `tests/test_migrationen.py` einen Test ergänzen: Eine Datei mit altem Stand wird richtig erweitert, und
-   ihre Daten bleiben erhalten. `migrationen.SCHEMA_V1` ist der eingefrorene Stand von 1.0.0.
+   ihre Daten bleiben erhalten. `migrationen.SCHEMA_V1` ist das eingefrorene Grundschema (Migration 1).
 5. [DATENBANK.md](DATENBANK.md) ergänzen (Spalte **mit Begründung**, Tabelle „Migrationen bisher“).
 6. Alle Tests laufen lassen. Zusätzlich auf einer **Kopie** der echten Datenbank ausprobieren, nie auf dem
    Original.

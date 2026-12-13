@@ -12,24 +12,27 @@ Ein Posten sagt: "Konto X bekommt Betrag Y."
     negativ  = Belastung   (z. B. mein Anteil am Einkauf)
 Ein Konto ist entweder eine Person oder der Spendentopf.
 
-    Kontostand = Startwert + Summe aller Posten dieses Kontos     (Plan 3.2 / 3.3)
+    Kontostand = Startwert + Summe aller Posten dieses Kontos
 
 Alle Beträge sind exakte Brüche (Fraction). 100 € / 3 bleibt also genau 100/3.
-Gerundet wird nur bei der Anzeige.                                  (Plan 3.4)
+Gerundet wird nur bei der Anzeige.
 """
 
 import re
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from fractions import Fraction
+
+from wg_kasse.anzeige import anzeigen
+from wg_kasse.monate import monat_von
 
 SPENDENTOPF = "Spendentopf"
 # Platzhalter-Kategorie für Spendenausgaben, die in keine Kategorie passen (zählen in keiner Statistik).
 OHNE_KATEGORIE = "(ohne Kategorie)"
 # Auswahl bei „Wer hat bezahlt“: Geld ging direkt vom Revolut-Konto weg, niemand hat ausgelegt
 # (niemand bekommt etwas erstattet, nur der Spendentopf wird kleiner).
-DIREKT_VOM_KONTO = "Spendenkonto (direkt)"
+DIREKT_VOM_KONTO = "direkt vom Revolut-Konto"
 
 
 class Fehler(ValueError):
@@ -37,7 +40,7 @@ class Fehler(ValueError):
 
 
 # =============================================================================
-# 1. Geldbeträge und Monate
+# 1. Geldbeträge
 # =============================================================================
 
 def euro(wert, nur_cent: bool = True) -> Fraction:
@@ -63,27 +66,6 @@ def euro(wert, nur_cent: bool = True) -> Fraction:
         raise Fehler(f"'{wert}' hat mehr als zwei Nachkommastellen. Tausender bitte als „1.234,00“ "
                      f"oder „1234“ schreiben.")
     return betrag
-
-
-def anzeigen(betrag: Fraction) -> str:
-    """Rundet NUR für die Anzeige auf 2 Nachkommastellen: 100/3 -> '33,33 €'."""
-    dezimal = Decimal(betrag.numerator) / Decimal(betrag.denominator)
-    gerundet = dezimal.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    text = f"{gerundet:,.2f}"                                  # 1,234.56
-    text = text.replace(",", "X").replace(".", ",").replace("X", ".")  # 1.234,56
-    return f"{text} €"
-
-
-def monat_von(datum: date) -> str:
-    """date(2027, 3, 15) -> '2027-03'. Monate sind Texte im Format JJJJ-MM,
-    dadurch lassen sie sich einfach vergleichen: '2027-03' < '2027-11'."""
-    return f"{datum.year}-{datum.month:02d}"
-
-
-def naechster_monat(monat: str) -> str:
-    """'2027-12' -> '2028-01'."""
-    jahr, mon = int(monat[:4]), int(monat[5:])
-    return f"{jahr + 1}-01" if mon == 12 else f"{jahr}-{mon + 1:02d}"
 
 
 # =============================================================================
@@ -112,7 +94,7 @@ class Anteil:
 
 
 # --- Verteilungsarten: wer trägt einen (Teil-)Betrag? -----------------------
-# Von Hand aufteilen gibt es seit v1.1 nicht mehr (Daniel: Sonderfälle als mehrere Zeilen eintragen).
+# Von Hand aufteilen gibt es nicht: Sonderfälle trägt man als mehrere Zeilen ein.
 # Diese drei Arten erzeugt das Programm selbst:
 #   NachSchluessel  – der Normalfall (jede Ausgabe ohne Teile)
 #   AusSpendentopf  – Haken „aus Spenden erstatten“

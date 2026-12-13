@@ -40,7 +40,7 @@ def test_neue_datei_bekommt_alle_migrationen_ohne_sicherung(tmp_path):
     assert mig.ausgefuehrt(d) == {m.nummer for m in mig.MIGRATIONEN}
     assert "fahrtenbuch" in mig.spalten(d, "kategorien")
     assert "kategorie" in mig.spalten(d, "spenden")
-    assert "datum" in mig.spalten(d, "ausgaben")                    # Migration 5 (v2.1)
+    assert "datum" in mig.spalten(d, "ausgaben")                    # Migration 5
     assert d.execute("SELECT 1 FROM kategorien WHERE name = ?", (OHNE_KATEGORIE,)).fetchone()
     assert sicherungen(tmp_path) == []
 

@@ -7,15 +7,14 @@ Die vollständige, immer aktuelle Beschreibung ist **Swagger**:
 
 Dort sieht man alle Endpunkte und die Felder jedes DTOs. Mit „Try it out“ kann man Endpunkte direkt ausprobieren.
 Die Beschreibung als JSON (OpenAPI 3.0) gibt es unter `/api/openapi.json`. Sie wird aus `wg_kasse/api/endpunkte.py`
-und `wg_kasse/vertrag.py` erzeugt.
+und den DTOs in `wg_kasse/vertrag/` erzeugt.
 
 ## Anmeldung
 
-Basic Auth mit dem Zugang `[api]` aus `daten/zugang.ini`, bei Docker `COSPEND_API_BENUTZER/_PASSWORT`.
-Swagger fragt beim Öffnen danach.
+Zurzeit gibt es keine Anmeldung. Die API ist nur vom eigenen Rechner (`127.0.0.1`) erreichbar.
 
 ```
-curl -u api:PASSWORT http://127.0.0.1:5000/api/v1/status
+curl http://127.0.0.1:5000/api/v1/status
 ```
 
 ## Regeln
@@ -35,7 +34,6 @@ curl -u api:PASSWORT http://127.0.0.1:5000/api/v1/status
 |---|---|---|
 | 200 / 201 | OK / angelegt | DTO als JSON, bei Exporten die Datei (Excel, PDF, PNG) |
 | 400 | Anfrage passt nicht zum Vertrag (Feld fehlt, falscher Typ, kein JSON) | `FehlerDTO` |
-| 401 | nicht angemeldet | |
 | 404 | Adresse oder Sache unbekannt | `FehlerDTO` |
 | 405 | Methode für diese Adresse nicht erlaubt | `FehlerDTO` |
 | 409 | eine Regel verbietet es (z. B. Monat abgeschlossen, Anteile fehlen) | `FehlerDTO.fehler` = Text für Menschen |
@@ -63,7 +61,7 @@ POST /api/v1/masken/spendeneinnahmen
 {"monat": "2027-01", "zeilen": [{"datum": "5", "betrag": "20", "spender": "", "zweck": "Spendendose"}]}
 POST /api/v1/masken/spendenausgaben          (Tag immer Pflicht)
 {"monat": "2027-01", "zeilen": [{"datum": "9", "wer": "Anna", "betrag": "10", "kommentar": "Saatgut"},
-                                {"datum": "9", "wer": "Spendenkonto (direkt)", "betrag": "50", "kommentar": "Tafel"}]}
+                                {"datum": "9", "wer": "direkt vom Revolut-Konto", "betrag": "50", "kommentar": "Tafel"}]}
 
 # Anteile ab Februar
 PUT /api/v1/anteile
@@ -85,7 +83,7 @@ POST /api/v1/monate/2027-01/abschluss
 | Monate | Monatsbericht, Abschluss, Wieder-Öffnen, Excel, PDF, Bilder |
 | Einträge | Masken lesen/speichern/ändern, löschen, Storno-Vorschau, stornieren |
 | Anteile | lesen, setzen, zurücknehmen |
-| Einrichtung | Startwerte, Personen/Kategorien/Fahrzeuge anlegen, Kategorien ändern, Fahrzeug ändern (`PATCH /fahrzeuge/{name}`, seit 2.2) – die Oberfläche hat seit 2.2 keine Seite „Einrichtung“ mehr, die API-Gruppe heißt aus Verträglichkeit weiter so |
+| Einrichtung | Startwerte, Personen/Kategorien/Fahrzeuge anlegen, Kategorien ändern, Fahrzeug ändern und löschen. Die Oberfläche hat keine eigene Seite „Einrichtung“; diese Dinge stehen unter Personen, Anteile und Auto. |
 | Personen | Liste, ändern, löschen, Auszug, Endabrechnung |
 | Fahrzeuge | Einträge, Vorschau, Abrechnen, Aufheben, Export, gemeinsame Abrechnung |
 | Berichte | Statistik, Kontobuch, Haken, Protokoll |

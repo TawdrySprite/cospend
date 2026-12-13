@@ -1,16 +1,15 @@
 """
-api – Die REST-Schnittstelle von CoSpend (seit v2.0).
+api – Die REST-Schnittstelle von CoSpend.
 
-    Oberfläche (ui/)  ->  HIER: REST-API  ->  Logik (dienste.py)  ->  Datenzugriff (datenbank.py)
+    Oberfläche (ui/)  ->  HIER: REST-API  ->  Logik (dienste/)  ->  Datenzugriff (datenbank/)
 
 Alle Adressen beginnen mit /api/v1. Daten gehen als JSON hin und her, in der Form der DTOs aus
-vertrag.py. Die Liste aller Endpunkte steht in endpunkte.py – daraus entstehen sowohl die Flask-Routen
+vertrag/. Die Liste aller Endpunkte steht in endpunkte.py – daraus entstehen sowohl die Flask-Routen
 als auch die Beschreibung für Swagger (/api/openapi.json, ansehen unter /api/docs).
 
 Antworten:
     200/201  das DTO als JSON (oder eine Datei bei Excel/PDF/PNG)
     400      die Anfrage passt nicht zum Vertrag (z. B. Feld fehlt)        -> FehlerDTO
-    401      nicht angemeldet (Basic Auth)
     404      gibt es nicht
     409      eine Regel verbietet es (z. B. Monat abgeschlossen)          -> FehlerDTO
     422      Eingaben falsch (zeilen = welche Zeile der Tabelle, felder) -> FehlerDTO
@@ -22,21 +21,19 @@ from pathlib import Path
 from flask import Flask, Response, g, request
 
 from wg_kasse import dienste
-from wg_kasse.anmeldung import Zugang
 from wg_kasse.api.endpunkte import ENDPUNKTE, Aufruf
 from wg_kasse.api.openapi import openapi_spec, swagger_route
-from wg_kasse.vertrag import FehlerDTO, aus_json, nach_json
+from wg_kasse.vertrag import API_VERSION, FehlerDTO, aus_json, nach_json
 
-VERSION = "2.2.0"
-PRAEFIX = "/api/v1"
+PRAEFIX = f"/api/{API_VERSION}"
 
 
 def json_antwort(daten, status: int = 200) -> Response:
     return Response(json.dumps(nach_json(daten), ensure_ascii=False), status=status, mimetype="application/json")
 
 
-def create_api(db_pfad: Path | str, zugang: Zugang | None = None) -> Flask:
-    """Die API als eigene Flask-Anwendung. zugang=None: ohne Login (nur für Tests)."""
+def create_api(db_pfad: Path | str) -> Flask:
+    """Die API als eigene Flask-Anwendung."""
     api = Flask(__name__)
     Path(db_pfad).parent.mkdir(parents=True, exist_ok=True)
     api.config["DB_PFAD"] = str(db_pfad)
@@ -51,13 +48,6 @@ def create_api(db_pfad: Path | str, zugang: Zugang | None = None) -> Flask:
         verbindung = g.pop("db", None)
         if verbindung is not None:
             verbindung.close()
-
-    @api.before_request
-    def anmelden():
-        if zugang is not None and not zugang.passt(request.authorization):
-            return Response(json.dumps({"fehler": "Bitte anmelden (Basic Auth)."}, ensure_ascii=False), 401,
-                            {"WWW-Authenticate": 'Basic realm="CoSpend API", charset="UTF-8"'},
-                            mimetype="application/json")
 
     # --- Fehler -> JSON ------------------------------------------------------------
     @api.errorhandler(dienste.FehlerMitFeldern)
@@ -95,7 +85,7 @@ def create_api(db_pfad: Path | str, zugang: Zugang | None = None) -> Flask:
                     return json_antwort(FehlerDTO(f"Anfrage passt nicht zum Vertrag: {f}"), 400)
                 except Exception:                                     # kein gültiges JSON
                     return json_antwort(FehlerDTO("Anfrage passt nicht zum Vertrag: kein gültiges JSON."), 400)
-            ergebnis = e.funktion(Aufruf(db(), api.config["DB_PFAD"], pfad, request.args, koerper, VERSION))
+            ergebnis = e.funktion(Aufruf(db(), api.config["DB_PFAD"], pfad, request.args, koerper))
             if e.antwort is bytes:                                    # Datei: (Inhalt, Name, Medientyp)
                 inhalt, name, medientyp = ergebnis
                 art = "inline" if medientyp.startswith("image/") and "download" not in request.args else "attachment"
@@ -108,7 +98,7 @@ def create_api(db_pfad: Path | str, zugang: Zugang | None = None) -> Flask:
     for e in ENDPUNKTE:
         api.add_url_rule(PRAEFIX + e.pfad, e.name, ansicht(e), methods=[e.methode])
 
-    api.add_url_rule("/api/openapi.json", "openapi", lambda: json_antwort(openapi_spec(VERSION)))
+    api.add_url_rule("/api/openapi.json", "openapi", lambda: json_antwort(openapi_spec()))
     swagger_route(api)
     return api
 

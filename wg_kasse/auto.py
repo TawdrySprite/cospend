@@ -5,7 +5,7 @@ Aus Fahrtenbuch und Kosten eines Fahrzeugs werden ganz normale Ausgaben mit Teil
 die dann logik.py verteilt. Neue Grundregeln gibt es hier keine, nur die Umrechnung
 "gefahrene km  ->  Teile".
 
-ABLAUF EINER ABRECHNUNG (z. B. ein Quartal)                         (Plan Abschnitt 5)
+ABLAUF EINER ABRECHNUNG (z. B. ein Quartal)
   1. km einer Fahrt = km-Stand am Ende − km-Stand am Ende der vorigen Fahrt
   2. Die km einer Fahrt werden gleichmäßig auf ihre Mitfahrer verteilt.
      Ein Mitfahrer ist eine Person ODER eine Kategorie (z. B. "Hausprojekt", "Hühner").
@@ -27,9 +27,9 @@ from dataclasses import dataclass
 from datetime import date
 from fractions import Fraction
 
-from wg_kasse.logik import (
-    Ausgabe, Fehler, NachGewichten, NachSchluessel, Person, Teil, anzeigen, monat_von,
-)
+from wg_kasse.logik import Ausgabe, Fehler, NachGewichten, NachSchluessel, Person, Teil
+from wg_kasse.anzeige import anzeigen
+from wg_kasse.monate import monat_von
 
 
 # =============================================================================
@@ -41,7 +41,7 @@ class Fahrzeug:
     name: str
     kategorie: str                          # unter dieser Kategorie erscheinen die Kosten
     km_start: int                           # km-Stand vor der ersten Fahrt im Fahrtenbuch
-    halter: str | None = None               # z. B. "Daniel"; beim Micra: None
+    halter: str | None = None               # Person, der das Auto gehört; Gemeinschaftsauto: None
     verschleiss_pro_km: Fraction | None = None   # z. B. 0,05 €; beim Micra: None
 
 

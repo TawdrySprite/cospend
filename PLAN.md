@@ -1,68 +1,54 @@
-# Plan: CoSpend (Ablösung der CoSpend-Excel)
+# CoSpend – alle Funktionen
 
-Stand: 02.12.2026 – **Version 2.1.0**: Spenden-Masken wieder getrennt. Davor 2.0.0 (Schichten, REST-API, Login, Migrationen, Docker; Abschnitt 11, Aufbau in docs/ARCHITEKTUR.md). Freigegeben am 01.12.2026, wird phasenweise umgesetzt (siehe Abschnitt 9).
-
----
-
-## 1. Ziel
-
-Ein Programm, das die Ausgaben der WG nach einem Schlüssel aufteilt und für jede Person einen
-**laufenden Kontostand** führt (Plus = Guthaben, Minus = Schulden). Einmal im Monat trägt der
+CoSpend ersetzt die Kassen-Excel der WG. Ausgaben werden nach einem Schlüssel aufgeteilt, und jede Person
+hat einen **laufenden Kontostand** (Plus = Guthaben, Minus = Schulden). Einmal im Monat trägt der
 Kassenwart alles ein und schließt den Monat ab. Danach bekommen alle eine Übersicht.
 
-Die Logik soll so einfach und nachvollziehbar sein, dass der Kassenwart sie selbst prüfen kann.
+Diese Datei beschreibt, **was** das Programm kann. Wie es aufgebaut ist, steht in
+[docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md). Versionen und Änderungen stehen in der Git-Historie auf GitHub.
 
 ---
 
-## 2. Was das Programm speichert
+## 1. Grundidee
+
+- Jeder Eintrag (Ausgabe, Einnahme, Zahlung, Spende) wird in **Posten** zerlegt: „Konto X bekommt Betrag Y“.
+  Ein Konto ist eine Person oder der **Spendentopf**.
+- Kontostände werden **jedes Mal aus allen Einträgen neu berechnet**. Nichts wird von Monat zu Monat
+  kopiert, also kann auch nichts verrutschen.
+- Es gibt **ein Revolut-Konto**. Der Spendentopf ist der Teil davon, der Spendengeld ist. Er ist eine Zahl
+  im Programm, kein eigenes Konto.
+- Alle Beträge sind **exakte Brüche** (100 € ÷ 3 bleibt genau ⅓). Gerundet wird nur bei der Anzeige.
+
+---
+
+## 2. Was gespeichert wird
 
 | Bereich | Inhalt |
 |---|---|
-| **Personen** | Name, aktiv/inaktiv, Startsaldo |
-| **Kategorien** | Name, aktiv/inaktiv, **im Fahrtenbuch auswählbar** ja/nein (frei anlegbar und umbenennbar, z. B. Grundversorgung, Vegan, Hausprojekt …) |
+| **Startwerte** | Startmonat, Spendentopf zum Start |
+| **Personen** | Name, Startsaldo, Einzugsmonat, Auszugsmonat, endabgerechnet ja/nein |
+| **Kategorien** | Name, aktiv/inaktiv, „im Fahrtenbuch auswählbar“ (frei anlegbar und umbenennbar) |
 | **Anteile** | Person × Kategorie, Wert 0–100, **gültig ab Monat** (gilt nie rückwirkend) |
-| **Ausgaben** | Monat, Betrag, Kommentar, *wer hat ausgelegt*, *Ziel*, *bezahlt aus* (siehe unten) |
-| **Zahlungen** | Person, **Datum laut Kontoauszug**, Betrag (+ eingezahlt / − erstattet), Notiz (z. B. „Vorauszahlung“) |
-| **Spenden** | **Datum laut Kontoauszug**, Betrag, *optional* Spender und Zweck/Kommentar (z. B. „Gäste, Küche“) |
-| **Einnahmen** | **Datum laut Kontoauszug**, Betrag, Gegenpartei (z. B. GmbH), Kommentar, Kategorie (gutgeschrieben nach deren Schlüssel) |
-| **Fahrzeuge** | siehe Abschnitt 5 |
-| **Monatsabschlüsse** | welcher Monat abgeschlossen ist (abgeschlossen = gesperrt) |
-| **Änderungsprotokoll** | jede Änderung mit Datum, altem und neuem Wert und Grund |
+| **Ausgaben** | Monat, wer hat ausgelegt, Kategorie, Betrag, Kommentar; bei Spendenausgaben auch der Tag |
+| **Zahlungen** | Person, Datum laut Kontoauszug, Betrag (+ eingezahlt / − erstattet), Notiz |
+| **Einnahmen** | Datum, von wem (z. B. GmbH, Verein), Kategorie, Betrag, Kommentar |
+| **Spenden** | Datum, Betrag (+ eingegangen / − direkt vom Konto ausgezahlt), optional Spender und Zweck; Kategorie nur bei Auszahlungen (für die Statistik) |
+| **Umbuchungen** | nur der Rundungsausgleich (unter 1 Cent) bei der Endabrechnung |
+| **Fahrzeuge** | Name, Kategorie, km-Stand zu Beginn, optional Halter und Verschleißpauschale (€/km) |
+| **Fahrtenbuch, Tankungen, Fixkosten, sonstige Fahrzeugkosten** | siehe Abschnitt 4.3 |
+| **Autoabrechnungen** | Zeitraum und die gebuchten Ergebnisse je Fahrzeug |
+| **Monatsabschlüsse** | welche Monate abgeschlossen (= gesperrt) sind |
+| **Kontobuch-Haken** | welche Zeilen des Kontobuchs mit Revolut abgeglichen sind |
+| **Protokoll** | jede Änderung mit Zeitpunkt, altem und neuem Wert und Grund |
 
-**Ausgabe – Ziel und Herkunft des Geldes:**
-- **Ziel** ist entweder eine *Kategorie* (wird nach deren Schlüssel verteilt) oder eine *Person*
-  (wird nur ihr angerechnet).
-- **Bezahlt aus** ist entweder *Umlage* (der Normalfall) oder *Spendentopf*.
-- **Einnahmen** (z. B. Erstattungen der GmbH) gehen auf das Revolut-Konto. Sie haben **keinen
-  Zahler** und werden direkt auf alle verteilt, die es betrifft, nach dem Schlüssel einer
-  Kategorie oder in Teilen. Alle Betroffenen bekommen ihren Anteil gutgeschrieben. Die Einnahme
-  erscheint automatisch im Kontobuch (Abschnitt 4).
-- Ein virtuelles Huhn oder eine virtuelle Katze ist nicht mehr nötig.
-
-**Keine Aufteilung von Hand (seit v1.1, Wunsch der WG):** Eine Ausgabe wird immer nach dem Schlüssel
-ihrer Kategorie verteilt – oder, mit dem Haken „aus Spenden erstatten“, ganz vom Spendentopf getragen.
-Seltene Sonderfälle (z. B. halb aus Spenden) werden als mehrere Zeilen eingetragen und im Kommentar
-erklärt. Intern gibt es nur noch drei Verteilungen, und die setzt das Programm selbst: *nach Schlüssel*,
-*aus dem Spendentopf* und (nur in der Autoabrechnung) *nach km*.
-
-**Zwei Eingabemasken (seit v1.1):**
-- **Ausgaben** (auch aus Spenden). „Wer hat bezahlt“: eine Person – oder **„Spendenkonto (direkt)“**.
-  - Person → bekommt den Betrag gutgeschrieben, verteilt nach dem Schlüssel der Kategorie;
-  - Person + Haken **„aus Spenden erstatten“** → bekommt den Betrag gutgeschrieben, der Spendentopf trägt ihn
-    (Kategorie freiwillig, nur für die Statistik);
-  - „Spendenkonto (direkt)“ → niemand bekommt etwas erstattet, nur der Spendentopf sinkt (Tag laut
-    Kontoauszug ist Pflicht; intern eine Spende mit Minus).
-- **Geldeingänge** – eine Art muss man nicht wählen:
-  - Haken **„Spende“** → in den Spendentopf (Von wem darf leer bleiben = anonym);
-  - Von wem = eine **Person** → Zahlung an ihr Konto (Minus = an sie zurückgezahlt);
-  - Von wem = jemand anderes (**GmbH, Verein** …) → Einnahme, gutgeschrieben nach dem Schlüssel der Kategorie.
-  „Von wem“ schlägt die Personen, GmbH, Verein und früher benutzte Namen vor.
-- Gespeicherte Einträge stehen **neueste oben** (auch auf den Fahrzeugseiten). Beim Bearbeiten kann die
-  Art nicht wechseln (z. B. Zahlung → Einnahme): dann löschen und neu eintragen.
+Alle Daten liegen in **einer SQLite-Datei** (`daten/wg_kasse.db`). Die Tabellen sind in
+[docs/DATENBANK.md](docs/DATENBANK.md) beschrieben.
 
 ---
 
 ## 3. Rechenregeln
+
+Jede Regel steht als eigene, kurze Funktion in `wg_kasse/logik.py` (die Nummer steht im Kommentar).
 
 ### 3.1 Anteil einer Person an einer Ausgabe
 ```
@@ -73,325 +59,195 @@ Es gelten die Anteile, die im Monat der Ausgabe gültig waren.
 ### 3.2 Kontostand einer Person
 ```
 Kontostand = Startsaldo
-           + Summe der eigenen Auslagen
-           − Summe der eigenen Anteile an allen umgelegten Ausgaben
-           + Summe der Zahlungen (Einzahlungen positiv, Erstattungen negativ)
+           + eigene Auslagen
+           − eigene Anteile an allen Ausgaben
+           + eigene Anteile an Einnahmen
+           + Zahlungen (Einzahlungen positiv, Erstattungen negativ)
+           ± Ergebnisse der Autoabrechnungen
 ```
-Der Kontostand wird **jedes Mal aus allen Einträgen neu berechnet**. Werte werden nicht von Monat
-zu Monat kopiert, deshalb können auch keine Spalten verrutschen.
 
 ### 3.3 Spendentopf
 ```
-Spendentopf = Startwert + Summe der Spenden − Summe der Ausgaben „aus Spendentopf“
+Spendentopf = Startwert + eingegangene Spenden − Spendenausgaben (erstattet oder direkt vom Konto)
 ```
-Wird eine Ausgabe aus dem Spendentopf bezahlt, bekommt die Person, die ausgelegt hat, den Betrag
-gutgeschrieben. Auf die anderen wird nichts verteilt.
+Bei einer Spendenausgabe bekommt die Person, die ausgelegt hat, den Betrag gutgeschrieben. Auf die
+anderen wird nichts verteilt.
 
 ### 3.4 Genauigkeit
-Das Programm rechnet mit **exakten Brüchen** (100 € ÷ 3 bleibt genau ⅓). Gerundet wird nur bei
-der Anzeige auf zwei Nachkommastellen. Dadurch geht kein Cent verloren, und es entsteht kein
-Rundungs-Überschuss.
+Exakte Brüche, Rundung nur für die Anzeige auf Cent. Es geht kein Cent verloren, und es entsteht
+kein Rundungs-Überschuss.
 
 ### 3.5 Eingebaute Kontrollen
-Bei jeder Vorschau und jedem Abschluss prüft das Programm:
-1. **Jede Ausgabe ist vollständig verteilt.** Die Summe aller Anteile ergibt genau den Betrag.
-2. **Kontrolle gegen das Konto:**
-   `Summe aller Personen-Kontostände + Spendentopf = erwarteter Revolut-Stand`.
-   Diese Zahl vergleichst du mit der Revolut-App.
-3. **Für jede Kategorie mit Ausgaben gibt es mindestens einen Anteil größer 0.** Sonst gibt es eine
-   Warnung, und der Monat kann nicht abgeschlossen werden.
-4. **Auszug in zwei Schritten:**
-   - **Auszug:** Ab dem Folgemonat zählt die Person bei keinem Schlüssel mehr mit. Ihr Konto
-     bleibt offen, z. B. für die Autoabrechnung am Quartalsende.
-   - **Endabrechnung:** Das Konto wird geschlossen. Das geht erst, wenn der Auszugsmonat
-     abgeschlossen ist und der Saldo **unter 1 Cent** liegt. Der verbleibende Bruchteil eines Cents
-     wird mit dem Spendentopf verrechnet (Umbuchung). Danach steht die Person auf genau 0.
-   - Auf ein geschlossenes Konto kann nichts mehr gebucht werden, auf keinem Weg.
-
-Hinweis: Die Kontrolle (Punkt 2) gilt **exakt**, ohne jeden Rest. Einzelne Kontostände können
-Bruchteile von Cents haben, ihre Summe aber nie. Nur wenn man die **gerundeten** Anzeigewerte von
-Hand addiert, kann die Summe um wenige Cent vom Revolut-Stand abweichen. Darauf weist die
-Monatsübersicht hin.
+Bei jeder Anzeige und jedem Abschluss prüft das Programm:
+1. Jede Ausgabe ist **vollständig verteilt**: Die Summe aller Anteile ergibt genau den Betrag.
+2. **Kontrolle gegen das Konto:** `Summe aller Kontostände + Spendentopf = erwarteter Revolut-Stand`.
+   Das gilt exakt. Nur wer die gerundeten Anzeigewerte von Hand addiert, kann ein paar Cent Abweichung
+   sehen. Darauf weisen die Seiten und Berichte hin.
+3. Für jede Kategorie mit Ausgaben gibt es **mindestens einen Anteil größer 0**. Sonst kann der Monat
+   nicht abgeschlossen werden.
+4. Auf ein **geschlossenes Konto** (endabgerechnete Person) kann nichts mehr gebucht werden.
 
 ---
 
-## 4. Monatsablauf
+## 4. Funktionen nach Menü
 
-1. Ausgaben eintragen
-2. Zahlungen (wie auf dem Konto eingegangen bzw. ausgezahlt) und Spenden eintragen
-3. Falls nötig, Anteile ab dem nächsten Monat ändern
-4. Falls ein Quartal endet: Autoabrechnung erzeugen (siehe Abschnitt 5)
-5. **Vorschau** ansehen: neue Kontostände, Kontrollen, Zahl für den Abgleich mit Revolut
-6. **Monat abschließen**. Der Monat wird gesperrt, und die Monatsübersicht entsteht.
+### 4.1 Aktueller Monat (Startseite)
+- Kontostände aller Personen: Stand Vormonat, Stand jetzt, Veränderung; Spendentopf vorher/jetzt.
+- **Kontrolle gegen Revolut:** der erwartete Kontostand, der mit der Revolut-App übereinstimmen muss.
+- **Checkliste vor dem Abschluss:** Anzahl der Einträge je Maske, fällige Autoabrechnungen
+  (am Quartalsende), mögliche Endabrechnungen, noch nicht abgehakte Kontobuch-Zeilen.
+- **Monat abschließen:** Danach ist der Monat gesperrt, und es wird automatisch eine Sicherung angelegt.
+- **Monat wieder öffnen** (nur den zuletzt abgeschlossenen, mit Grund).
 
-### Kontobuch (Abgleich mit Revolut)
-Eine Liste, die aufgebaut ist **wie der Kontoauszug bei Revolut**: alle Einträge, bei denen Geld
-auf das Konto kam oder es verlassen hat, sortiert nach Datum.
+### 4.2 Eintragen – vier Eingabetabellen
+Alle Masken funktionieren wie eine Excel-Tabelle: Zeilen eintippen, unten ist immer eine leere Zeile,
+Speichern übernimmt **alles oder nichts**. Fehler werden je Zeile angezeigt. Darunter stehen die
+gespeicherten Einträge des Monats (**neueste oben**). Man kann sie bearbeiten und löschen.
 
-| Datum | Gegenpartei | Art | Betrag | Saldo danach |
-|---|---|---|---|---|
-| 03.12. | Linette | Zahlung (Vorauszahlung) | +229,00 | 838,57 |
-| 05.12. | Sarah | Spende | +110,00 | 948,57 |
-| 10.12. | Timo | Erstattung | −48,20 | 900,37 |
-
-- Das Kontobuch ist eine **reine Kontrollansicht**. Es entsteht automatisch aus den Einträgen,
-  separat eingetragen wird dafür nichts.
-- Im Normalfall stimmt der letzte Saldo mit Revolut überein, und man muss nicht hineinschauen.
-  Gibt es eine Abweichung, vergleicht man die Liste Zeile für Zeile mit dem Revolut-Auszug. Die
-  Spalte „Saldo danach“ zeigt den Tag, ab dem es nicht mehr passt.
-- **Spenden-Unterkonto:** Bei Revolut ist der Spendentopf ein Unterkonto desselben Kontos. Der
-  Abgleich der Kontostände erfolgt über die **Gesamtsumme** (Hauptkonto + Unterkonto).
-  *Geändert am 02.12.2026 (Daniel):* Alle Eingänge landen zuerst im Hauptkonto; Spenden werden
-  einzeln oder gesammelt aufs Unterkonto geschoben. Damit das **Kontobuch** Zeile für Zeile mit
-  beiden Revolut-Auszügen verglichen werden kann, werden diese **Überträge** im Kontobuch eingetragen
-  (ändern keinen Kontostand). Das Kontobuch zeigt Hauptkonto und Spenden-Unterkonto getrennt, mit
-  Monatsauswahl und **Abhakliste**, und nennt, wie viel noch übertragen werden muss
-  (Soll = Spendentopf, Ist = Startbestand Unterkonto + Überträge + Auszahlungen direkt vom Konto).
-  *Geändert am 13.12.2026:* Es gibt nur **ein** Revolut-Konto. Der Spendentopf ist nur eine Zahl im
-  Programm (der Teil des Kontostands, der Spendengeld ist), kein eigenes Konto. Überträge, Startbestand
-  des Unterkontos und der Hinweis „noch X € übertragen“ sind entfallen. Das Kontobuch ist eine einzige
-  Liste (neueste Buchung oben) und zeigt oben den Soll-Kontostand: Revolut-Konto gesamt, davon
-  Spendentopf, davon übrige Kasse.
-- Ausgaben, die jemand privat ausgelegt hat, stehen **nicht** im Kontobuch, weil sie das Konto
-  nicht berühren. Sie wirken nur auf die Kontostände der Personen.
-- Später (Phase „später“): Revolut-Auszug als CSV einlesen. Das Programm hakt dann automatisch ab,
-  was übereinstimmt, und zeigt den Rest.
-
-### Korrekturen nach dem Abschluss
-- **Normalfall:** eine Korrekturbuchung im aktuellen Monat (Storno und neuer Eintrag) mit Verweis
-  auf den ursprünglichen Monat.
-- **Ausnahme:** einen Monat wieder öffnen. Dazu muss ein Grund angegeben werden. Vorher zeigt das
-  Programm, wessen Kontostand sich wie stark ändert.
-- Beides wird im Änderungsprotokoll festgehalten.
-
----
-
-## 5. Autoabrechnung (eigener Programmteil, beliebig viele Fahrzeuge)
-
-**Pro Fahrzeug:** Name, Abrechnungszeitraum (z. B. ein Quartal), Fixkosten pro Jahr (Steuer,
-Versicherung, … jeweils mit „bezahlt von“), *optional* Halter und Verschleißpauschale (€/km).
-
-| | Daniels Auto | Micra (WG-Auto) |
+| Maske | Wer / Von wem | Wirkung |
 |---|---|---|
-| Halter | Daniel | keiner |
-| Verschleiß | Pauschale 0,05 €/km an den Halter | keine Pauschale, sondern einzelne Kosten (siehe unten) |
-| Steuer/Versicherung | ÷ 12 × Monate, verteilt nach Nutzung | genauso |
+| **Ausgaben** | eine Person | Person bekommt den Betrag gutgeschrieben, verteilt nach dem Schlüssel der Kategorie. Ein **negativer** Betrag (z. B. Pfand zurück) belastet die Person und schreibt den Anteilen gut. |
+| **Geldeingänge** | eine Person | **Zahlung** an ihr Konto (Minus = an sie zurückgezahlt) |
+| | GmbH, Verein, … | **Einnahme**, gutgeschrieben nach dem Schlüssel der Kategorie |
+| **Spendeneinnahmen** | Spender (darf leer bleiben = anonym) | in den Spendentopf; Zweck optional |
+| **Spendenausgaben** | eine Person | Person bekommt den Betrag erstattet, der Spendentopf trägt ihn |
+| | „direkt vom Revolut-Konto“ | niemand bekommt etwas, nur der Spendentopf sinkt |
 
-**Im Voraus bezahlte Fixkosten** (Steuer, Versicherung): Du trägst die Zahlung einmal ein, mit
-Betrag, bezahlt von und Gültigkeitszeitraum (z. B. 01.01.–31.12.). In jedem Abrechnungszeitraum
-wird nur der Teil verrechnet, der in diesen Zeitraum fällt, bei einem Quartal also 3/12. Wer
-bezahlt hat, bekommt genau diesen Teil gutgeschrieben, die anderen tragen ihn nach Nutzung im
-Quartal. Am Ende des Gültigkeitszeitraums ist die Zahlung vollständig verrechnet. Das Programm
-zeigt jederzeit, wie viel davon noch offen ist. (So rechnet auch die bisherige Auto-Tabelle:
-Jahresbetrag ÷ 12 × 3.)
+- Bei Spendenausgaben ist der **Tag laut Kontoauszug** Pflicht. Dort darf auch eine **Auto-Kategorie**
+  gewählt werden (z. B. Reifen aus Spenden). Dann wird nicht nach km verteilt.
+- „Von wem“ schlägt Personen, GmbH, Verein und früher benutzte Namen vor.
+- Beträge haben höchstens 2 Nachkommastellen („1.234“ wird als unklar abgelehnt; Tausender als
+  „1.234,00“ oder „1234“). Nur die Verschleißpauschale darf feiner sein (z. B. 0,035 €/km).
+- Es gibt **keine Aufteilung von Hand**. Sonderfälle trägt man als mehrere Zeilen ein.
+- Beim Bearbeiten kann die Art eines Eintrags nicht wechseln (z. B. Zahlung → Einnahme). Dann löscht man
+  ihn und trägt ihn neu ein.
 
-**Sonstige Fahrzeugkosten** (z. B. Reparatur, Reifen, TÜV, beim Micra statt einer
-Verschleißpauschale): Betrag und bezahlt von. Sie werden **wie Tanken nach den gefahrenen km im
-Abrechnungszeitraum** verteilt (seit v1.1 ohne eigene Aufteilung; Sonderfälle bei Bedarf als Ausgabe
-„aus Spenden erstatten“ eintragen). Personen, die endabgerechnet sind, werden nicht belastet; ihre km fallen
-aus der Rechnung. Vor dem Buchen zeigt die Vorschau km und Kostenanteil pro Person.
+### 4.3 Auto – Autoabrechnung für beliebig viele Fahrzeuge
+Je Fahrzeug eine Seite mit den Reitern **Fahrten, Tanken, Fixkosten, Sonstige, Abrechnung** und
+„Bearbeiten…“. Dazu die Seite **Gemeinsame Abrechnung** und „+ Neues Fahrzeug“.
 
-**Fahrtenbuch:** Datum, km-Stand bei Ende der Fahrt (der Startstand ist automatisch der Endstand
-der vorigen Fahrt) und Mitfahrer. Mitfahrer können **Personen oder Kategorien** sein
-(Hausprojekt, Hühner, Katzen …). Welche Kategorien bei „Für wen“ angeboten werden, legt der Haken
-**„im Fahrtenbuch auswählbar“** unter Anteile → Kategorien fest (gilt für alle Fahrzeuge).
-Fahrten werden **in der Reihenfolge des Papier-Fahrtenbuchs** eingetragen: Ist ein km-Stand nicht größer
-als der zuletzt eingetragene, lehnt das Programm die Zeile ab, statt sie still einzusortieren (Entscheidung
-Daniel, 02.12.2026). Abgerechnet wird je Fahrzeug im eigenen Reiter „Abrechnung“ oder gemeinsam auf der Seite „Auto“.
+- **Fahrtenbuch:** Monat über der Tabelle, je Fahrt der km-Stand am Ende und **„Für wen“** (Personen
+  oder Kategorien wie Hausprojekt). Der km-Stand am Anfang ist automatisch das Ende der vorigen Fahrt.
+  Weitere „Für wen“-Spalten kommen über „+“ im Tabellenkopf dazu und lassen sich mit „×“ wieder entfernen.
+  Welche Kategorien angeboten werden, legt der Haken „im Fahrtenbuch auswählbar“ fest (Anteile → Kategorien).
+  Fahrten werden in der Reihenfolge des Papier-Fahrtenbuchs eingetragen: Ein km-Stand, der nicht über dem
+  letzten liegt, und Lücken werden abgelehnt. Derselbe Name zweimal in einer Fahrt wird abgelehnt.
+- **Tanken** und **sonstige Kosten** (Reparatur, TÜV, …): wer hat bezahlt, wie viel.
+- **Fixkosten** (Steuer, Versicherung): einmal eintragen, mit Gültigkeitszeitraum. Jede Abrechnung
+  verrechnet nur den Teil, der in ihren Zeitraum fällt (bei einem Quartal 3/12). Das Programm zeigt,
+  wie viel noch offen ist.
+- **Rechnung** für einen Zeitraum:
+  ```
+  Kostenpool   = Tanken + sonstige Kosten + anteilige Fixkosten
+  Preis pro km = Kostenpool ÷ gefahrene km
+  ```
+  Jede Person trägt `eigene km × (Preis pro km + Verschleiß)` und bekommt gutgeschrieben, was sie bezahlt
+  hat. Für Kategorien wird derselbe Betrag als Ausgabe nach deren Schlüssel verteilt. Der **Halter**
+  bekommt die ganze Verschleißsumme. Die Summe aller Ergebnisse ist genau 0.
+- **Vorschau** (km und Kosten je Person), dann **Abrechnen**: Das Ergebnis wird im Monat gebucht, in dem
+  der Zeitraum endet. Die **letzte Abrechnung kann aufgehoben** werden.
+- **Gemeinsame Abrechnung** aller Fahrzeuge in einem Schritt (alles oder nichts).
+- **Export** jeder Abrechnung als Excel oder PDF.
+- **Bearbeiten…:** Name (die Kategorie „Auto (Name)“ wandert mit), Halter und Verschleiß (gelten ab der
+  nächsten Abrechnung), km-Stand zu Beginn (nur ohne Fahrten), Löschen (nur ohne Einträge).
+- **Auszug und Auto:** Wer ausgezogen, aber noch nicht endabgerechnet ist, zahlt seine km ganz normal.
+  Endabgerechnete Personen werden nicht mehr belastet; ihre km tragen die anderen. Eine Zwischenabrechnung
+  bis zum Auszugsmonat ist möglich (ein Zeitraum darf jede Länge haben).
+- Die Kategorie eines Fahrzeugs ist nur das Etikett für die Statistik. Bei Ausgaben, Einnahmen und Anteilen
+  ist sie nicht wählbar (Ausnahme: Spendenausgaben, siehe 4.2).
 
-Die **Kategorie eines Fahrzeugs** ist nur das Etikett der Autoabrechnung (für die Statistik). Bei Ausgaben,
-Einnahmen und Anteilen kann sie nicht gewählt werden; Autokosten laufen immer über die Fahrzeugseite.
+### 4.4 Personen & Anteile
+**Personen**
+- **Startwerte** (oben, solange die Kasse noch nicht eingerichtet ist): Startmonat und Spendentopf.
+- Tabelle aller Personen mit Kontostand. Eine neue Person trägt man in der letzten Zeile ein (eingezogen
+  ab dem offenen Monat).
+- „Bearbeiten…“ je Person:
+  - **Umbenennen:** Der Name wird überall ersetzt, auch in abgeschlossenen Monaten. Das Protokoll bleibt.
+  - Startsaldo oder **Einzugsmonat** korrigieren, solange die betroffenen Monate offen sind.
+  - **Auszug** eintragen oder zurücknehmen: Ab dem Folgemonat zählt die Person bei keinem Schlüssel mehr
+    mit. Das Konto bleibt offen, z. B. für die Autoabrechnung am Quartalsende.
+  - **Endabrechnung:** Das Konto wird geschlossen. Das geht, wenn der Auszugsmonat abgeschlossen ist und
+    der Saldo unter 1 Cent liegt. Der Bruchteil eines Cents wird mit dem Spendentopf verrechnet
+    (Umbuchung). Bei noch nicht abgerechneten Fahrten gibt es einen Hinweis, der sich bewusst übergehen lässt.
+  - **Löschen**, solange die Person nirgends vorkommt.
+- **Kontrolle Startbestand** (unten): Summe aller Startsalden + Spendentopf muss dem Revolut-Kontostand zum
+  Start entsprechen.
 
-**Spenden:** Eingegangene Spenden stehen unter *Geldeingänge* (Haken „Spende“), alles, was die Spenden
-bezahlen, unter *Ausgaben* (Haken „aus Spenden erstatten“ oder „Spendenkonto (direkt)“, siehe Abschnitt 2).
-Die Kategorie ist dort **optional**. Ohne Kategorie zählt der Eintrag in keiner Statistik (intern:
-unsichtbarer Platzhalter „(ohne Kategorie)“).
+**Anteile**
+- Tabelle Person × Kategorie, gültig ab einem Monat. Gespeichert werden nur Änderungen, und nie rückwirkend.
+- Einen Anteil in einem offenen Monat **zurücknehmen**.
+- **Kategorien** (unten auf der Seite): anlegen, umbenennen (überall), aktiv/inaktiv, „im Fahrtenbuch
+  auswählbar“.
 
-**Beträge** dürfen höchstens 2 Nachkommastellen haben („1.234“ wird abgelehnt, da unklar). Tausender
-werden als „1.234,00“ oder „1234“ geschrieben. Nur die Verschleißpauschale darf feiner sein (0,035 €/km).
+### 4.5 Kontobuch
+- Alle Buchungen, die das Revolut-Konto berühren (Zahlungen, Einnahmen, Spenden, Auszahlungen), in **einer
+  Liste, neueste oben**, mit Saldo nach jeder Buchung. Privat ausgelegte Ausgaben stehen nicht darin.
+- Oben steht der **Soll-Kontostand jetzt**: Revolut-Konto gesamt, davon Spendentopf, davon übrige Kasse.
+- **Monatsfilter** und **Abhakliste**: Jede Zeile lässt sich nach dem Abgleich mit dem Revolut-Auszug
+  abhaken. Offene Haken erscheinen in der Checkliste.
 
-**Tanken und sonstige Kosten:** wer bezahlt hat und wie viel.
+### 4.6 Berichte
+- **Monatsberichte** (auch vergangene Monate): Kontostände, Details je Person (ausgelegt, Anteil je
+  Kategorie, Zahlungen, Sonstiges), alle Einträge des Monats (Spendenausgaben markiert), Stornos,
+  aufklappbare Kontoauszüge je Person.
+  - **Excel:** Kontostände, wahlweise Details, ein Blatt je Person, Statistik.
+  - **PDF** in zwei Fassungen: *normal* (Kontoauszüge zusammengefasst, Kostenanteile je Kategorie mit
+    Prozent, Auto je Fahrzeug) und *vollständig* (jede Buchung, jede Person auf einer eigenen Seite).
+- **Zum Teilen:** Bilder (PNG) für die Gruppe: **Kontostände** und **Anteile** (mit Prozent je Kategorie,
+  Durchschnitt über den längsten Zeitraum).
+- **Statistik** (letzte 12 Monate):
+  - Ausgaben je Kategorie: zuletzt abgeschlossener Monat im Vergleich zum Vormonat und zum Durchschnitt
+    der 6 Monate davor; auffällige Steigerungen (mehr als 25 %) sind gelb markiert
+  - **Kosten pro voller Anteil** (Ausgaben ÷ (Summe aller Anteile ÷ 100)), damit Ein- und Auszüge nicht
+    wie Preissteigerungen aussehen
+  - **„Wenn alle 100 eintragen würden“:** Ø Anteil je Kategorie und was es kosten würde, wenn alle
+    100 eintragen; letzte 6 Monate und ganzer Zeitraum, nur abgeschlossene Monate
+  - Kontostände am Monatsende
+- **Protokoll:** jede Änderung, neueste zuerst (höchstens 300 Zeilen), in lesbarer Form.
 
-**Rechnung für einen Abrechnungszeitraum:**
-```
-Kostenpool    = Summe Tanken + Fixkosten pro Jahr ÷ 12 × Anzahl Monate
-Preis pro km  = Kostenpool ÷ gefahrene km
-km einer Fahrt werden gleichmäßig auf ihre Mitfahrer verteilt
-```
-- **Person:** `− eigene km × Preis pro km − eigene km × Verschleiß + selbst bezahlte Kosten`
-- **Kategorie:** `km × (Preis pro km + Verschleiß)` wird als Ausgabe nach dem Schlüssel dieser
-  Kategorie verteilt
-- **Wer Kosten bezahlt hat** (Tanken, Fixkosten, sonstige Kosten), bekommt sie gutgeschrieben
-- **Halter (falls vorhanden):** bekommt die gesamte Verschleißsumme gutgeschrieben
-- **Sonstige Fahrzeugkosten** werden nach ihrer jeweiligen Verteilungsart zusätzlich verteilt
-- **Kontrolle:** Die Summe aller Ergebnisse muss genau 0 sein.
-
-Das Ergebnis wird automatisch als Buchungen in den Monat übernommen, in dem der Zeitraum endet.
-
-**Auszug und Auto:** Wer ausgezogen ist, aber noch ein offenes Konto hat, wird in der
-Autoabrechnung ganz normal mit seinen km belastet. Wer schon endabgerechnet ist, nicht mehr. Seine
-km tragen dann die anderen. Hat jemand bei der Endabrechnung noch nicht abgerechnete Fahrten,
-gibt es einen Hinweis. Drei Wege:
-- **C (Normalfall):** die Autoabrechnung am Quartalsende abwarten, danach ausgleichen und endabrechnen
-- **B:** eine Zwischenabrechnung bis zum Auszugsmonat machen (ein Zeitraum darf jede Länge haben).
-  Die Person zahlt dann genau ihre km und die Fixkosten-Monate, in denen sie da war.
-- **A:** den Hinweis bewusst übergehen, z. B. bei wenigen km. Die anderen tragen ihren Anteil.
-
-**Quartal ohne Fahrten:** Kosten können dann nicht nach Nutzung verteilt werden. Das Programm
-meldet einen Fehler (kommt praktisch nie vor).
-
----
-
-## 6. Monatsübersicht (Datei zum Weitergeben)
-
-Eine **Excel-Datei** (auf Wunsch zusätzlich als PDF) mit:
-
-**Blatt „Kontostände“** – eine Zeile pro Person, alle sehen alle:
-
-| Person | Stand Vormonat | **Stand aktuell** | Veränderung |
-|---|---|---|---|
-
-Darunter stehen der Spendentopf und die Kontrollzahl für das Konto.
-
-**Blatt „Details“ (optional):** eine Zeile pro Person, Spalten: ausgelegt, Kostenanteil je
-Kategorie, Zahlungen, Veränderung. Das hilft, wenn jemand fragt, warum sein Stand gesunken ist.
-
-**Ein Blatt pro Person (optional):** wie ein persönlicher Kontoauszug, jede einzelne Ausgabe mit
-Gesamtbetrag und eigenem Anteil, dazu die eigenen Auslagen und Zahlungen. Die Zeilen sind direkt
-die Posten aus `logik.py`.
-
-**Blatt „Ausgaben“** – alle Ausgaben des Monats (wer, was, Kategorie, Betrag).
-
-**Blatt „Statistik“ (optional, abschaltbar):**
-- Ausgaben je Kategorie: dieser Monat, Vormonat und Durchschnitt der letzten 6 Monate,
-  jeweils mit Veränderung in %
-- Gesamtausgaben im Verlauf
-- Hinweis auf auffällige Steigerungen
-
----
-
-## 7. Technik
-
-- **Python** – die Rechenlogik in einer eigenen, kleinen Datei mit ausführlichen Kommentaren
-  auf Deutsch
-- **SQLite** – alle Daten in **einer Datei**, die man kopieren und sichern kann
-- **Bedienoberfläche im Browser** (Flask). Sie läuft lokal auf einem PC oder später auf eurem
-  Server im Heimnetz, ohne Zugriff von außen. Die spätere Handy-App kann dieselbe Logik verwenden.
-- **Excel-Export** mit openpyxl
-
-Geplante Ordnerstruktur:
-```
-wg_kasse/
-  logik.py        ← Rechenregeln (das Herzstück, das du prüfst)
-  auto.py         ← Autoabrechnung
-  datenbank.py    ← Speichern und Laden
-  bericht.py      ← Zusammenfassungen (Monatsansicht, Statistik, später Excel-Export)
-  app.py          ← Oberfläche
-tests/
-  test_logik.py   ← Rechenbeispiele, die man von Hand nachrechnen kann
-  test_auto.py
-```
+### 4.7 Backup
+- Sicherungskopie der Datenbank auf Knopfdruck, Liste der letzten Sicherungen.
+- Automatische Sicherungen: nach jedem Monatsabschluss und vor jedem Programm-Update (Migration).
 
 ---
 
-## 8. Nachprüfbarkeit
+## 5. Korrekturen nach dem Abschluss
 
-- Jede Rechenregel aus diesem Plan steht als eigene, kurze Funktion in `logik.py` oder `auto.py`,
-  mit dem Namen der Regel als Kommentar.
+- **Stornieren** (Normalfall): Ein Eintrag aus einem abgeschlossenen Monat wird im offenen Monat mit
+  umgekehrtem Vorzeichen gebucht, mit Grund und Verweis. Vorher zeigt eine **Vorschau**, wessen
+  Kontostand sich wie ändert.
+- **Monat wieder öffnen** (Ausnahme): nur den zuletzt abgeschlossenen, mit Grund.
+- Beides steht im Protokoll.
+
+---
+
+## 6. Schnittstelle und Betrieb
+
+- **Bedienoberfläche im Browser** (Flask) unter `http://127.0.0.1:5000`.
+- **REST-API** unter `/api/v1/…` mit JSON. Die Oberfläche benutzt dieselbe API. Beschreibung als
+  **Swagger-Oberfläche** unter `/api/docs`, siehe [docs/API.md](docs/API.md).
+- Oberfläche und API laufen zusammen in einem Programm oder getrennt in zwei Prozessen.
+- **Migrationen:** Beim Start bringt das Programm eine ältere Datenbank selbst auf den neuen Stand
+  (vorher automatische Sicherung), siehe [docs/SCHEMA_AENDERN.md](docs/SCHEMA_AENDERN.md).
+- **Windows:** `start.bat` mit eingebettetem Python (einrichten mit `werkzeuge/laufzeit_einrichten.ps1`).
+- **Docker:** `docker compose up`, siehe [docs/DOCKER.md](docs/DOCKER.md).
+- Es gibt zurzeit **keine Anmeldung**. Das Programm ist nur vom eigenen Rechner (127.0.0.1) erreichbar.
+
+---
+
+## 7. Nachprüfbarkeit
+
+- Die Rechenregeln stehen kurz und kommentiert in `logik.py` (Kasse) und `auto.py` (Autoabrechnung).
 - **Tests sind Rechenbeispiele**, z. B. „3 Personen, Anteile 100/50/50, Ausgabe 40 € → 20/10/10“.
-  Ein Befehl prüft alle Beispiele auf einmal.
-- **Vergleich mit dem Bestand:** Ein Monat aus der alten Excel und das Quartal Juli–September aus
-  der Autoabrechnung werden nachgerechnet. Es muss dasselbe herauskommen, bis auf die
-  Cent-Rundungen.
-- **Python-Einführung** Schritt für Schritt anhand dieser Dateien.
+- **Vergleich mit dem Bestand:** Ein Monat aus der alten Excel und ein Quartal der alten Autoabrechnung
+  werden nachgerechnet und ergeben dasselbe (bis auf Cent-Rundungen).
+- Browser-Tests spielen die Oberfläche durch (Playwright).
 
 ---
 
-## 9. Bauphasen
+## 8. Geplant
 
-Jede Phase endet damit, dass du prüfst und freigibst.
-
-| Phase | Inhalt | Was du prüfst |
-|---|---|---|
-| 0 | Python installieren, kurze Einführung | ✔ erledigt |
-| 1 | `logik.py` und Tests (noch ohne Oberfläche) | ✔ Rechenbeispiele, Vergleich mit der Excel |
-| 2 | Datenbank und Einrichtung (Personen, Kategorien, Anteile, Startsalden) | ✔ erledigt |
-| 3 | Auto-Logik `auto.py` und Datenbank-Tabellen dafür | ✔ Rechenbeispiele, Nachrechnung von Juli–September |
-| 4a | Oberfläche: Einrichtung, Anteile, Eingabetabellen (wie Excel, ganz oder gar nicht), Übersicht, Abschluss, Kontobuch, Protokoll | ✔ Testmonat durchgespielt |
-| 4a+ | Monatsansicht (auch vergangene Monate, Details, Kontoauszüge), Statistik, Stornieren, Monat wieder öffnen | ✔ erledigt |
-| 4b | Oberfläche: Bearbeiten/Löschen im offenen Monat, Personen-Seite (Auszug, Endabrechnung, Korrekturen), Aufteilung in Teile, Autoabrechnung mit Vorschau, Vorschau beim Stornieren, Datensicherung | im Browser durchspielen |
-| 5 | Exporte: Monatsübersicht und Autoabrechnung als Excel-Datei (inkl. Statistik) | die erzeugten Dateien |
-| später | Revolut-Import als Vorschlag, Betrieb auf dem Server, Handy-App | – |
-
----
-
-## 10. Noch offen
-
-- ~~PDF-Export~~ erledigt 02.12.2026: Monatsbericht und Autoabrechnung als PDF; „Zum Teilen“: Bilder (PNG)
-  Kontostände und Anteile (mit Prozent je Kategorie) für die Telegram-Gruppe. Erzeugt ohne Browser mit
-  fpdf2 + Pillow, Schrift DejaVu Sans liegt in wg_kasse/schrift. Monatsbericht-PDF in zwei Fassungen (Daniel):
-  normal = Kontoauszüge zusammengefasst (Ausgelegtes einzeln, Kostenanteile je Kategorie mit Prozent,
-  Auto je Fahrzeug mit eigenen km / Gesamt-km), Personen hintereinander; vollständig = jede Buchung,
-  jede Person eigene Seite (Expertendatei). Excel bleibt ausführlich.
-- **Weitergabe-Ordner** – ERLEDIGT 02.12.2026: D:\Hausprojekt\CoSpend-Programm (siehe ANLEITUNG.txt dort; Programm-Updates mit programm_aktualisieren.bat). Ursprünglicher Plan (Daniel, 02.12.2026, nächster Schritt nach Umbenennen/Statistik): ein Ordner mit
-  allem – eingebettetes Python, Bibliotheken (Flask, openpyxl, fpdf2, Pillow), Programm, start.bat mit
-  relativem Pfad statt F:\Python314. Hinweis: Windows-Anwendungssteuerung blockiert manche kompilierte
-  Zusatzdateien (z. B. von fontTools) – dort die reine Python-Fassung verwenden (fonttools mit --no-binary).
-- ~~**Umbenennen** von Personen, die schon Buchungen haben~~ – ERLEDIGT 02.12.2026: Personen → „Umbenennen…“.
-  Name wird überall ersetzt (auch abgeschlossene Monate), Kontostände werden vorher/nachher verglichen,
-  das Protokoll bleibt wie es war und bekommt den Eintrag „Person umbenannt“.
-- **Später: Revolut-Kontoauszug importieren** (CSV). Idee von Daniel (02.12.2026): Erst landen alle
-  Buchungen im Programm, dann ordnet er von Hand zu, was fehlt (z. B. von wem eine Zahlung ist,
-  Zahlung/Spende/Einnahme/Übertrag). Offen: wie das Programm Personen am Verwendungszweck oder
-  Namen erkennt; Import würde die Abhakliste weitgehend ersetzen.
-
-- **„Wenn alle 100 eintragen würden“** (Daniel, 02.12.2026, als Motivator für Solidarität): je Kategorie Ø Anteil
-  (Summe ÷ ALLE aktiven Bewohner, ohne Eintrag = 0), Kosten wenn alle 100 (Ausgaben ÷ Bewohner) statt tatsächlich,
-  Mehrkosten für 100er. Ø pro Monat, nur abgeschlossene Monate; Statistik: letzte 6 Monate + ganzer Zeitraum.
-  Im Telegram-Bild „Anteile“ immer der LÄNGSTE Zeitraum mit Anmerkung „Durchschnitt seit …“ (Daniel: eine
-  Großbestellung soll den Wert nicht verfälschen). ERLEDIGT.
-- ~~**Statistik pro Kopf**~~ – ERLEDIGT 02.12.2026 (Statistik-Seite, Excel, PDF; alle Ausgaben zählen, Autos nicht): Ausgaben je Kategorie auch als „Kosten pro voller Anteil“
-  (Ausgaben ÷ (Summe aller Anteile ÷ 100)), damit Veränderungen durch Ein- und Auszüge
-  nicht wie Preissteigerungen aussehen.
-
-1. **Name des Programms** – ENTSCHIEDEN 02.12.2026: **CoSpend** (Daniel: der Name hat sich eingelebt). Der Ordner wg_kasse/ heißt intern weiter so.
-
-Geklärt:
-- Die Kategorien starten mit den bisherigen neun Namen und können jederzeit ergänzt oder inaktiv
-  gesetzt werden.
-- Micra: siehe Abschnitt 5.
-- Startdatum, Startsalden und Startwert des Spendentopfs werden beim Einrichten eingetragen.
-- Spender und Zweck sind optional, denn Spenden können auch anonym sein (z. B. von Gästen).
-- Auf dem Revolut-Konto gibt es keine Gebühren und Zinsen. Ein Spenden-Unterkonto gibt es seit
-  13.12.2026 nicht mehr (siehe oben).
-- Fahrzeuge werden unter Auto → „+ Neues Fahrzeug“ angelegt; die Kategorie heißt ohne Angabe „Auto (Name)“.
-  Auf der Fahrzeugseite unter „Bearbeiten…“: Name (Kategorie „Auto (Name)“ wandert mit), Halter, Verschleiß
-  (gelten ab der nächsten Abrechnung), km-Stand zu Beginn (nur ohne Fahrten), Löschen (nur ohne Einträge).
-- Seit v2.2 (Daniel, 03.12.2026) gibt es keine Einrichtung mehr: Startwerte, Personen und Kontrolle
-  Startbestand unter Personen, Kategorien unter Anteile, Datensicherung unter „Backup“, Kontobuch als
-  eigener Menüpunkt, Monatsberichte und „Zum Teilen“ unter Berichte; „Kasse“ heißt „Aktueller Monat“.
-- Was aus Spenden fürs Auto bezahlt wird (z. B. Reifen), kommt unter Spendenausgaben mit der Auto-Kategorie
-  (Daniel, 03.12.2026) – nicht auf die Fahrzeugseite; es wird nicht nach km verteilt.
-- Fahrtenbuch (Daniel, 02.12.2026): Spalte „km-Stand Anfang“ nur als Anzeige (= Ende der vorigen Fahrt;
-  falsch → vorige Fahrt korrigieren). „Mitfahrer“ heißt jetzt **„Für wen“**: für wen die Fahrt war – wer
-  nur jemanden fährt, wird nicht eingetragen. Weitere „Für wen“-Spalten per „+“ ganz rechts im
-  Tabellenkopf (nicht automatisch; „+“ nur, solange höchstens eine Spalte leer ist; leere Zusatzspalten per „×“ entfernbar), unten in allen Eingabetabellen immer eine leere Zeile (kein „+ Zeile“-Knopf mehr).
-  Derselbe Name zweimal in einer Fahrt wird abgelehnt.
-- Verschleißpauschale leer oder 0 → gleiche Wirkung (keine Pauschale).
-
----
-
-## 11. Versionen
-
-Jede Version liegt in einem **eigenen, unabhängigen Ordner** (Daniel, 02.12.2026). Ein älterer Ordner wird
-nie verändert. Umzug auf eine neue Version: den Ordner `daten` aus dem alten in den neuen Ordner kopieren;
-die neue Version erweitert die Datenbank beim ersten Start selbst (vorher Sicherung „vor-programm-update“).
-
-| Version | Ordner | Inhalt |
-|---|---|---|
-| 1.0.0 | `CoSpend-Programm` | erste Fassung (Daniels Daten liegen dort) |
-| 1.1.0 | `CoSpend-Programm-v1.1.0` | Vorschläge der Mitbewohner: kein Aufteilen mehr; zwei Masken (Ausgaben, Geldeingänge); neueste oben; Einzugsmonat korrigieren; Anteil zurücknehmen; Kategorie umbenennen; Haken „im Fahrtenbuch auswählbar“; Anteile-Spalten gleich breit |
-| 2.0.0 | `CoSpend-Programm-v2.0.0` | Schichten (Oberfläche → REST-API mit DTOs → Logik → Datenzugriff), Swagger-Oberfläche, Migrationen mit Schema-Version, Basic-Login, Docker, Doku zum Datenbankschema, Unittests je Schicht |
-| 2.1.0 | `CoSpend-Programm-v2.0.0` (dort weiterentwickelt, Wunsch Daniel 02.12.2026) | Masken wieder getrennt: Ausgaben (nur Ausgaben) · Geldeingänge (Zahlung/Einnahme, ohne Spende) · Spendeneinnahmen · Spendenausgaben (Tag immer Pflicht; Migration 5 `ausgaben.datum`) |
-| 2.1.1 | `CoSpend-Programm-v2.0.0` | Negative Ausgaben erlaubt (z. B. Pfand): Person belastet, Kategorie-Anteile gutgeschrieben |
-| 2.2.0 | `CoSpend-Programm-v2.0.0` | Einrichtung aufgeräumt (neues Menü, Personen/Kategorien/Fahrzeuge dort, wo sie gebraucht werden, „Bearbeiten…“ je Person und Fahrzeug, Backup); Auto-Kategorie bei Spendenausgaben erlaubt |
+- **Anmeldung mit zwei Rollen:** ein Login zum Bearbeiten und einer nur zum Ansehen.
+- **Revolut-Kontoauszug importieren** (CSV): Buchungen landen im Programm, der Kassenwart ordnet zu,
+  was fehlt. Das würde die Abhakliste weitgehend ersetzen.
+- Betrieb auf einem Server im Heimnetz, später eine Handy-App auf Basis derselben API.

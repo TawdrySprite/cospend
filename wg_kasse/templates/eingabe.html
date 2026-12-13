@@ -58,10 +58,10 @@
       {% for f, name, a in spalten %}
         {% if a == "betrag" %}<td class="zahl">{{ z[f]|bruch_euro }}</td>
         {% elif a == "datum" %}<td>{{ z[f]|datum if z[f] else "" }}</td>
-        {% elif a == "haken" %}<td style="text-align:center">{{ "✓" if z[f] else "" }}</td>
+        {% elif a == "haken" %}<td class="mitte">{{ "✓" if z[f] else "" }}</td>
         {% else %}<td>{{ z[f] }}</td>{% endif %}
       {% endfor %}
-      <td style="white-space:nowrap">
+      <td class="kein-umbruch">
         {% if offen %}<button type="button" class="klein" onclick='bearbeiten({{ schluessel|tojson }}, true)'>Bearbeiten</button>{% endif %}
         {{ aktionen.knopf(z.tabelle, z.id, offen, stornierte) }}</td>
     </tr>
@@ -69,9 +69,9 @@
     <tr id="bearbeiten-{{ schluessel }}" hidden>
       <td class="hinweis">{{ loop.revindex }}</td>
       <td colspan="{{ spalten|length + 1 }}">
-        <form method="post" action="{{ url_for('aendern', art=art, nr=z.id) }}" class="leiste" style="margin:4px 0">
+        <form method="post" action="{{ url_for('aendern', art=art, nr=z.id) }}" class="leiste aendern-zeile">
           <input type="hidden" name="monat" value="{{ monat }}"><input type="hidden" name="tabelle" value="{{ z.tabelle }}">
-          <table class="eingabe" style="margin:0"><tr>
+          <table class="eingabe ohne-abstand"><tr>
           {% for f, name, a in spalten %}
             {% set wert = z[f]|eingabe_betrag if a == "betrag" else ((z[f]|datum if z[f] else "") if a == "datum" else z[f]) %}
             <td>{{ felder.feld(f, a, wert) }}</td>
@@ -88,4 +88,4 @@
 {% else %}<p class="hinweis">Noch nichts.</p>{% endif %}
 {% endblock %}
 
-{% block skript %}{% include "tabelle_js.html" %}{% endblock %}
+{% block skript %}<script src="{{ url_for('static', filename='tabelle.js') }}"></script>{% endblock %}

@@ -2,7 +2,7 @@
 endpunkte.py – ALLE Endpunkte der REST-API an einer Stelle.
 
 Jede Zeile sagt: Methode, Adresse (nach /api/v1), was hineingeht (Körper als DTO, Abfrage-Parameter),
-was herauskommt (DTO oder Datei) und welche Funktion der Logikschicht (dienste.py) arbeitet.
+was herauskommt (DTO oder Datei) und welche Funktion der Logikschicht (dienste/) arbeitet.
 Aus dieser Liste entstehen die Flask-Routen (api/__init__.py) UND die Swagger-Beschreibung (openapi.py).
 
 Namen von Personen und Fahrzeugen stehen in der Adresse (z. B. /personen/Anna/auszug); Kategorien
@@ -30,7 +30,6 @@ class Aufruf:
     pfad: dict               # Teile der Adresse, z. B. {"name": "Anna"}
     abfrage: dict            # Abfrage-Parameter (?monat=2027-01)
     koerper: object          # der gelesene Körper (DTO) oder None
-    version: str = ""
 
     def a(self, name: str, vorgabe=None):
         """Abfrage-Parameter; fehlt er, die Vorgabe."""
@@ -83,7 +82,7 @@ E = Endpunkt
 ENDPUNKTE = [
     # --- Allgemein ---------------------------------------------------------------------------------
     E("GET", "/status", "status", "Allgemein", "Stand der Kasse: eingerichtet?, offener Monat, Fahrzeuge, Monate",
-      lambda a: d.status(a.db, a.version), StatusDTO),
+      lambda a: d.status(a.db), StatusDTO),
     E("GET", "/auswahl", "auswahl", "Allgemein", "Auswahllisten: Personen, Kategorien, Vorschläge „Von wem“",
       lambda a: d.auswahl(a.db), AuswahlDTO),
     E("GET", "/uebersicht", "uebersicht", "Allgemein", "Aktueller Stand, Revolut-Kontrolle und Checkliste",

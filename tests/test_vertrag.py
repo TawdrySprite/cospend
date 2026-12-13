@@ -1,5 +1,5 @@
 """
-Unittests für vertrag.py: DTO <-> JSON und die Beschreibung für Swagger.
+Unittests für den Vertrag (vertrag/): DTO <-> JSON und die Beschreibung für Swagger.
 Das Wichtigste: Beträge kommen nach dem Weg über JSON EXAKT gleich an (keine Rundung).
 """
 

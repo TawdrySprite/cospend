@@ -3,8 +3,6 @@ sonstige Kosten, Vorschau, Buchen, Aufheben, Excel, gemeinsame Abrechnung."""
 
 from fractions import Fraction
 
-import pytest
-
 from tests.browser.hilfen import abfrage, buch, grunddaten, micra, staende
 from wg_kasse import datenbank as dbm
 
@@ -93,7 +91,7 @@ def test_fahrt_in_einem_spaeteren_monat_mit_kleinerem_km_stand_wird_abgelehnt(ka
 
 
 def test_kleinerer_km_stand_im_selben_monat_wird_abgelehnt(kasse):
-    """BEFUND 3 (behoben, Entscheidung Daniel): nicht still einsortieren, sondern sofort melden."""
+    """Nicht still einsortieren, sondern sofort melden."""
     grunddaten(kasse.db_pfad)
     micra(kasse.db_pfad)
     fahrten_tippen(kasse, [(1060, ["Anna"]), (1100, ["Ben"])])
@@ -213,7 +211,7 @@ def test_tanken_fixkosten_sonstige(kasse):
     z.locator("input[name=bezeichnung]").fill("Reifen")
     z.locator("select[name=bezahlt_von]").select_option("Anna")
     z.locator("input[name=betrag]").fill("400")
-    assert kasse.locator("text=Aufteilen…").count() == 0                       # seit v1.1: immer nach km
+    assert kasse.locator("text=Aufteilen…").count() == 0                       # immer nach km
     kasse.click("text=Alle eintragen")
     assert "1 Einträge gespeichert (Sonstige Kosten)" in kasse.inner_text(".meldung.ok")
     assert "Reifen" in kasse.inner_text("main")

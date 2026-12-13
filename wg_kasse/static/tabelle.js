@@ -1,4 +1,3 @@
-<script>
 /* Bedienung der Eingabetabelle (id="eingabe"): Tab, neue Zeilen, Summe, Entwurf im Browser. */
 function bearbeiten(nr, an) {
   document.getElementById("anzeige-" + nr).hidden = an;
@@ -191,4 +190,3 @@ if (tabelle) {
   const erstesFeld = koerper.querySelector("tr.fehler input, tr.fehler select") || koerper.querySelector("input, select");
   if (erstesFeld) erstesFeld.focus();
 }
-</script>

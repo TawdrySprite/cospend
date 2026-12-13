@@ -20,7 +20,7 @@
   <thead><tr><th>Zeitpunkt</th><th>Aktion</th><th>Was</th><th>Alt</th><th>Neu</th><th>Grund</th></tr></thead>
   <tbody>
   {% for z in zeilen %}
-    <tr><td style="white-space:nowrap">{{ z.zeitpunkt.replace("T", " ") }}</td><td>{{ z.aktion }}</td><td>{{ z.was }}</td>
+    <tr><td class="kein-umbruch">{{ z.zeitpunkt.replace("T", " ") }}</td><td>{{ z.aktion }}</td><td>{{ z.was }}</td>
       <td class="hinweis">{{ z.alt }}</td><td class="hinweis">{{ z.neu }}</td><td>{{ z.grund }}</td></tr>
   {% else %}<tr><td colspan="6" class="hinweis">Keine Einträge.</td></tr>{% endfor %}
   </tbody>

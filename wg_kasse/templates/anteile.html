@@ -15,18 +15,18 @@
 {% if personen and kategorien %}
 <form method="post">
   <input type="hidden" name="monat" value="{{ monat }}">
-  {# alle Kategorie-Spalten gleich breit (Wunsch der WG, v1.1), aber schmal wie in der Statistik:
+  {# alle Kategorie-Spalten gleich breit, aber schmal wie in der Statistik:
      lange Namen brechen in 2 Zeilen um (an Leerzeichen, sonst mit Silbentrennung) #}
-  <table class="eingabe anteile" style="table-layout:fixed;width:{{ 8 + kategorien|length * 7 }}em">
-    <colgroup><col style="width:8em">{% for k in kategorien %}<col style="width:7em">{% endfor %}</colgroup>
-    <thead><tr><th>Person</th>{% for k in kategorien %}<th class="zahl" style="white-space:normal;hyphens:auto;overflow-wrap:break-word;vertical-align:bottom">{{ k }}</th>{% endfor %}</tr></thead>
+  <table class="eingabe anteile" style="width:{{ 8 + kategorien|length * 7 }}em">
+    <colgroup><col class="spalte-person">{% for k in kategorien %}<col class="spalte-kategorie">{% endfor %}</colgroup>
+    <thead><tr><th>Person</th>{% for k in kategorien %}<th class="zahl kategorie">{{ k }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% for p in personen %}
-      <tr><td style="padding:5px 8px">{{ p }}</td>
+      <tr><td class="person">{{ p }}</td>
         {% for k in kategorien %}
           {% set feld = p ~ "|" ~ k %}
-          <td{% if feld in fehlerfelder %} style="background:#fdecea"{% endif %}><input name="{{ feld }}"
-              value="{{ eingaben.get(feld, aktuell[k].get(p, 0)|int) }}" inputmode="numeric" style="width:100%;box-sizing:border-box;text-align:right"></td>
+          <td{% if feld in fehlerfelder %} class="falsch"{% endif %}><input name="{{ feld }}"
+              value="{{ eingaben.get(feld, aktuell[k].get(p, 0)|int) }}" inputmode="numeric" class="wert"></td>
         {% endfor %}</tr>
     {% endfor %}
     </tbody>
@@ -59,7 +59,7 @@
   {%- if not kategorien %}Kategorien unten auf dieser Seite{% endif %} anlegen.</p>
 {% endif %}
 
-{# ---------------------------------------------------------------- Kategorien (bis v2.1 in der Einrichtung) #}
+{# ---------------------------------------------------------------- Kategorien #}
 <details class="aktion" id="kategorien"{% if not kategorie_liste or request.args.get("offen") == "kategorien" %} open{% endif %}>
 <summary>Kategorien ({{ kategorie_liste|length }}) – anlegen, umbenennen, aktiv/inaktiv…</summary>
 {% if kategorie_liste %}
@@ -70,7 +70,7 @@
     <td><form method="post" action="{{ url_for('kategorien') }}" class="inline"><input type="hidden" name="aktion" value="kategorie_aktiv">
       <input type="hidden" name="name" value="{{ k.name }}"><input type="hidden" name="aktiv" value="{{ 0 if k.aktiv else 1 }}">
       <button class="klein">{{ "inaktiv setzen" if k.aktiv else "aktiv setzen" }}</button></form></td>
-    <td style="text-align:center">{% if k.fahrzeug %}<span class="hinweis">Fahrzeug</span>{% else %}
+    <td class="mitte">{% if k.fahrzeug %}<span class="hinweis">Fahrzeug</span>{% else %}
       <form method="post" action="{{ url_for('kategorien') }}" class="inline"><input type="hidden" name="aktion" value="kategorie_fahrtenbuch">
         <input type="hidden" name="name" value="{{ k.name }}"><input type="hidden" name="fahrtenbuch" value="{{ 0 if k.fahrtenbuch else 1 }}">
         <input type="checkbox" class="fahrtenbuch" title="gilt für alle Fahrzeuge"{% if k.fahrtenbuch %} checked{% endif %} onchange="this.form.submit()">
@@ -78,7 +78,7 @@
     <td><details class="aktion"><summary>Umbenennen…</summary>
       <form method="post" action="{{ url_for('kategorien') }}" onsubmit='return confirm({{ ("Kategorie " ~ k.name ~ " umbenennen? Der Name ändert sich überall, auch in abgeschlossenen Monaten. Beträge bleiben gleich.")|tojson }})'>
         <input type="hidden" name="aktion" value="kategorie_umbenennen"><input type="hidden" name="name" value="{{ k.name }}">
-        neuer Name <input name="neuer_name" value="{{ k.name }}" required style="width:12em">
+        neuer Name <input name="neuer_name" value="{{ k.name }}" required class="b12">
         <button class="klein">umbenennen</button>
       </form></details></td></tr>
   {% endfor %}

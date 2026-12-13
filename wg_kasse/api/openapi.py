@@ -1,5 +1,5 @@
 """
-openapi.py – Die Beschreibung der API für Swagger (OpenAPI 3.0), erzeugt aus endpunkte.py und vertrag.py.
+openapi.py – Die Beschreibung der API für Swagger (OpenAPI 3.0), erzeugt aus endpunkte.py und dem Vertrag (vertrag/).
 
 /api/openapi.json   die Beschreibung als JSON (für Programme)
 /api/docs           Swagger UI: alle Endpunkte im Browser ansehen und ausprobieren ("Try it out").
@@ -14,7 +14,6 @@ from wg_kasse.vertrag import FehlerDTO, json_schema
 
 FEHLER_ANTWORTEN = {
     "400": "Anfrage passt nicht zum Vertrag",
-    "401": "Nicht angemeldet (Basic Auth)",
     "404": "Gibt es nicht",
     "409": "Eine Regel verbietet es (Text in 'fehler')",
     "422": "Eingaben falsch ('zeilen' = Zeile der Tabelle, 'felder' = Felder)",
@@ -33,8 +32,9 @@ def _pfad_openapi(flask_pfad: str) -> tuple[str, list[dict]]:
     return re.sub(r"<(?:(\w+):)?(\w+)>", ersetzen, flask_pfad), parameter
 
 
-def openapi_spec(version: str) -> dict:
+def openapi_spec() -> dict:
     from wg_kasse.api import PRAEFIX
+    from wg_kasse.vertrag import API_VERSION
     from wg_kasse.api.endpunkte import ENDPUNKTE
 
     schemas: dict = {}
@@ -64,15 +64,14 @@ def openapi_spec(version: str) -> dict:
             gruppen.append(e.gruppe)
     return {
         "openapi": "3.0.3",
-        "info": {"title": "CoSpend API", "version": version,
+        "info": {"title": "CoSpend API", "version": API_VERSION,
                  "description": "REST-Schnittstelle der WG-Kasse CoSpend. Beträge sind exakte Brüche als Text "
                                 "(\"1234/100\" = 12,34 €); Eingaben werden als Text geschickt, wie man sie "
-                                "eintippt (\"12,50\"). Anmeldung: Basic Auth (Zugang [api] in daten/zugang.ini)."},
+                                "eintippt (\"12,50\")."},
         "servers": [{"url": "/"}],
         "tags": [{"name": g} for g in gruppen],
         "paths": pfade,
-        "components": {"schemas": schemas, "securitySchemes": {"basic": {"type": "http", "scheme": "basic"}}},
-        "security": [{"basic": []}],
+        "components": {"schemas": schemas},
     }
 
 

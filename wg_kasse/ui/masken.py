@@ -7,7 +7,7 @@ Das ist reine Oberfläche. Was aus einer Zeile gespeichert wird, entscheidet die
 import re
 
 # Spalten der Eingabetabellen: (Feldname, Überschrift, Feldart)
-# Seit v2.1 vier Masken (Daniel, 02.12.2026: Ausgaben sind nur Ausgaben, Spenden getrennt).
+# Vier Masken: Ausgaben sind nur Ausgaben, Spenden haben eigene Masken.
 # Reihenfolge = Reihenfolge im Menü „Eintragen“ und in der Checkliste.
 ARTEN = {
     # Eine Person hat etwas für die WG ausgelegt -> Ausgabe, verteilt nach dem Schlüssel der Kategorie
@@ -26,7 +26,7 @@ ARTEN = {
         ("spender", "Spender (optional)", "text"), ("zweck", "Zweck (optional)", "text")]},
     # Aus den Spenden bezahlt (Tag immer Pflicht):
     #   Person                  -> Ausgabe „100 % Spendentopf“: die Person bekommt es erstattet
-    #   „Spendenkonto (direkt)“ -> Spende mit Minus: niemand bekommt etwas, nur der Spendentopf sinkt
+    #   „direkt vom Revolut-Konto“ -> Spende mit Minus: niemand bekommt etwas, nur der Spendentopf sinkt
     "spendenausgaben": {"titel": "Spendenausgaben", "spalten": [
         ("datum", "Tag", "datum"), ("wer", "Wer hat bezahlt", "zahler"),
         ("kategorie", "Kategorie (optional)", "kategorie_optional"),

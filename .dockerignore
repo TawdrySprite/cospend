@@ -1,12 +1,14 @@
-# Nur Programm und requirements.txt gehören ins Bild – nie Daten, Tests oder fertige Versionen
+# Ins Docker-Bild gehören nur das Programm (wg_kasse/) und requirements.txt
 daten/
 *.db
 *.xlsx
 .env
-CoSpend-Programm*/
-versionen/
 tests/
 docs/
+werkzeuge/
+python/
+bibliotheken/
+.claude/
 .git/
 **/__pycache__/
 .pytest_cache/

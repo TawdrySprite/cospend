@@ -1,0 +1,16 @@
+# Was NICHT in git gehört
+# Python erzeugt das bei jedem Lauf neu
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Laufzeit für start.bat – wird mit werkzeuge\laufzeit_einrichten.ps1 erzeugt
+python/
+bibliotheken/
+
+# Daten, Sicherungen und Docker-Einstellungen (gehören dem Nutzer, nicht dem Programm)
+daten/
+.env
+
+# Arbeitsordner für Claude (z. B. Bildschirmfotos aus tests/browser/bildschirmfotos.py)
+.claude/

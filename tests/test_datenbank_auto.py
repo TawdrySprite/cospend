@@ -1,15 +1,14 @@
 """
-Beispiele für den Fahrzeug-Teil von datenbank.py.
+Beispiele für den Fahrzeug-Teil des Datenzugriffs (datenbank/fahrzeuge.py).
 """
 
 from datetime import date
-from fractions import Fraction
 
 import pytest
 
 from wg_kasse import datenbank as dbm
 from wg_kasse.auto import Fahrt, Fahrzeug, Fixkosten, SonstigeKosten, Tankung
-from wg_kasse.logik import AusSpendentopf, Fehler, Teil, Zahlung, euro, kontostaende, kontrolle
+from wg_kasse.logik import Fehler, Zahlung, euro, kontostaende, kontrolle
 
 
 @pytest.fixture

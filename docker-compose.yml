@@ -1,18 +1,13 @@
 # CoSpend mit Docker:  docker compose up -d --build     (beenden: docker compose down)
 #
-#   oberflaeche  ->  http://127.0.0.1:5000   (Login: COSPEND_BENUTZER / COSPEND_PASSWORT)
-#   api          ->  http://127.0.0.1:8000/api/docs  (Swagger; Login: COSPEND_API_BENUTZER / …_PASSWORT)
+#   oberflaeche  ->  http://127.0.0.1:5000
+#   api          ->  http://127.0.0.1:8000/api/docs  (Swagger)
 #
 # Die Datenbank liegt im Volume "cospend-daten" (bleibt bei "docker compose down" erhalten,
 # gelöscht wird sie nur mit "docker compose down -v"). Sicherungen landen im selben Volume.
 #
-# Passwörter: in eine Datei ".env" neben dieser Datei schreiben (NICHT in git), z. B.
-#   COSPEND_PASSWORT=…
-#   COSPEND_API_PASSWORT=…
-# Ohne Passwörter startet nichts.
-#
-# Beide Ports sind nur auf diesem Rechner erreichbar (127.0.0.1). Soll CoSpend auf einem Server laufen,
-# gehört davor ein Reverse-Proxy mit HTTPS (z. B. Caddy) – Basic Auth ohne HTTPS ist nicht sicher.
+# Einen Login gibt es zurzeit nicht. Beide Ports sind deshalb nur auf diesem Rechner erreichbar
+# (127.0.0.1) – so lassen, bis ein Login eingebaut ist.
 
 services:
   api:
@@ -21,8 +16,6 @@ services:
     environment:
       COSPEND_DB: /daten/wg_kasse.db
       COSPEND_PORT: "8000"
-      COSPEND_API_BENUTZER: ${COSPEND_API_BENUTZER:-api}
-      COSPEND_API_PASSWORT: ${COSPEND_API_PASSWORT:?Bitte COSPEND_API_PASSWORT in .env setzen}
     volumes:
       - cospend-daten:/daten
     ports:
@@ -35,10 +28,6 @@ services:
     environment:
       COSPEND_API_URL: http://api:8000
       COSPEND_PORT: "5000"
-      COSPEND_BENUTZER: ${COSPEND_BENUTZER:-kasse}
-      COSPEND_PASSWORT: ${COSPEND_PASSWORT:?Bitte COSPEND_PASSWORT in .env setzen}
-      COSPEND_API_BENUTZER: ${COSPEND_API_BENUTZER:-api}
-      COSPEND_API_PASSWORT: ${COSPEND_API_PASSWORT:?Bitte COSPEND_API_PASSWORT in .env setzen}
     depends_on:
       - api
     ports:

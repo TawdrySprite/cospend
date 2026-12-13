@@ -7,10 +7,10 @@
     <tr><td>Name</td><td><input name="name" value="{{ werte.get('name', '') }}" placeholder="z. B. Micra" required></td></tr>
     <tr><td>Kategorie (optional)</td><td><input name="kategorie" value="{{ werte.get('kategorie', '') }}" placeholder="leer = „Auto (Name)“">
       <span class="hinweis">unter dieser Kategorie erscheinen die Autokosten in der Statistik; wird bei Bedarf angelegt</span></td></tr>
-    <tr><td>km-Stand vor der ersten Fahrt</td><td><input name="km_start" value="{{ werte.get('km_start', '') }}" inputmode="numeric" required style="width:9em"></td></tr>
+    <tr><td>km-Stand vor der ersten Fahrt</td><td><input name="km_start" value="{{ werte.get('km_start', '') }}" inputmode="numeric" required class="b9"></td></tr>
     <tr><td>Halter (optional)</td><td><select name="halter"><option value="">– keiner –</option>
       {% for p in offene_personen %}<option{% if p == werte.get('halter') %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></td></tr>
-    <tr><td>Verschleißpauschale €/km (optional)</td><td><input name="verschleiss" value="{{ werte.get('verschleiss', '') }}" placeholder="z. B. 0,05" style="width:9em">
+    <tr><td>Verschleißpauschale €/km (optional)</td><td><input name="verschleiss" value="{{ werte.get('verschleiss', '') }}" placeholder="z. B. 0,05" class="b9">
       <span class="hinweis">nur mit Halter; der Halter bekommt die Pauschale gutgeschrieben</span></td></tr>
   </table>
   <div class="leiste"><button class="haupt">Fahrzeug anlegen</button>

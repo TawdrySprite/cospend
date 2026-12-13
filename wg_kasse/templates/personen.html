@@ -3,14 +3,14 @@
 {% block inhalt %}
 <h1>Personen</h1>
 
-{# ---------------------------------------------------------------- Startwerte (bis v2.1 in der Einrichtung) #}
+{# ---------------------------------------------------------------- Startwerte #}
 {% if not startmonat %}
 <h2>Zuerst: Startwerte</h2>
 <p>Ab welchem Monat führt CoSpend die Kasse, und wie viel lag zu diesem Zeitpunkt im Spendentopf?</p>
 <form method="post" class="leiste">
   <input type="hidden" name="aktion" value="start">
   <label>Startmonat <input type="month" name="startmonat" required></label>
-  <label>Spendentopf zum Start <input name="spendentopf" placeholder="0,00" style="width:9em;text-align:right"></label>
+  <label>Spendentopf zum Start <input name="spendentopf" placeholder="0,00" class="b9 rechts"></label>
   <button class="haupt">Speichern</button>
 </form>
 <p class="hinweis">Danach legst du hier die Personen an, unter <b>Anteile</b> die Kategorien und den Schlüssel,
@@ -25,7 +25,7 @@
 <form method="post" class="leiste">
   <input type="hidden" name="aktion" value="start">
   <label>Startmonat <input type="month" name="startmonat" value="{{ startmonat }}" required></label>
-  <label>Spendentopf zum Start <input name="spendentopf" value="{{ spendentopf|euro }}" style="width:9em;text-align:right"></label>
+  <label>Spendentopf zum Start <input name="spendentopf" value="{{ spendentopf|euro }}" class="b9 rechts"></label>
   <button class="haupt">Speichern</button>
   <span class="hinweis">änderbar bis zum ersten Monatsabschluss</span>
 </form></details>
@@ -56,7 +56,7 @@
       <details class="aktion bearbeiten"><summary>Bearbeiten…</summary>
         <form method="post" onsubmit='return confirm({{ (p.name ~ " umbenennen? Der Name ändert sich überall, auch in abgeschlossenen Monaten. Beträge bleiben gleich.")|tojson }})'>
           <input type="hidden" name="aktion" value="umbenennen"><input type="hidden" name="name" value="{{ p.name }}">
-          <b>Umbenennen:</b> neuer Name <input name="neuer_name" value="{{ p.name }}" required style="width:10em">
+          <b>Umbenennen:</b> neuer Name <input name="neuer_name" value="{{ p.name }}" required class="b10">
           <button class="klein">umbenennen</button>
         </form>
         {% if p.eingezogen >= offen_ab and not p.endabgerechnet %}
@@ -69,7 +69,7 @@
         {% if vor_erstem_abschluss %}
         <form method="post">
           <input type="hidden" name="aktion" value="startsaldo"><input type="hidden" name="name" value="{{ p.name }}">
-          <b>Startsaldo:</b> <input name="startsaldo" value="{{ p.startsaldo|euro }}" style="width:8em;text-align:right">
+          <b>Startsaldo:</b> <input name="startsaldo" value="{{ p.startsaldo|euro }}" class="b8 rechts">
           <button class="klein">ändern</button>
         </form>
         {% endif %}
@@ -107,12 +107,12 @@
   </tr>
   {% endfor %}
   <tr class="neu">
-    <td><input name="name" form="neueperson" value="{{ neu_name }}" placeholder="Name der neuen Person" autocomplete="off" required style="width:12em"></td>
+    <td><input name="name" form="neueperson" value="{{ neu_name }}" placeholder="Name der neuen Person" autocomplete="off" required class="b12"></td>
     <td class="hinweis">ab {{ offen_ab }}</td>
     <td></td>
     <td class="hinweis">neu</td>
     <td class="zahl">{% if vor_erstem_abschluss %}<input name="startsaldo" form="neueperson" value="{{ neu_saldo }}"
-          placeholder="Startsaldo 0,00" style="width:9em;text-align:right">{% endif %}</td>
+          placeholder="Startsaldo 0,00" class="b9 rechts">{% endif %}</td>
     <td><button form="neueperson" class="klein haupt">+ Hinzufügen</button></td>
   </tr>
   </tbody>
@@ -124,7 +124,7 @@
    Startsalden lassen sich nur vor dem ersten Monatsabschluss ändern, der Einzugsmonat nur, solange er offen ist
    (die Anteile ab dem Einzug wandern mit).</p>
 
-{# ---------------------------------------------------------------- Kontrolle Startbestand (bis v2.1 Einrichtung) #}
+{# ---------------------------------------------------------------- Kontrolle Startbestand #}
 <details class="aktion" id="startbestand"><summary>Kontrolle Startbestand…</summary>
 <p>Summe aller Startsalden + Spendentopf = <b>{{ start_summe|euro }}</b>.
    Das muss dem Revolut-Kontostand zum Start entsprechen.</p>

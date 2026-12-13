@@ -1,5 +1,5 @@
 """
-Tests für die REST-API (/api/v1): Anmeldung, Vertrag, Fehlercodes, Dateien, Swagger.
+Tests für die REST-API (/api/v1): Vertrag, Fehlercodes, Dateien, Swagger.
 Die API wird hier direkt angesprochen – ohne Oberfläche, wie es ein anderes Programm tun würde.
 """
 
@@ -7,20 +7,14 @@ from fractions import Fraction
 
 import pytest
 
-from wg_kasse.anmeldung import Zugang
 from wg_kasse.api import create_api
 from wg_kasse.api.endpunkte import ENDPUNKTE
 
-ZUGANG = Zugang("api", "geheim")
-KOPF = {"Authorization": ZUGANG.kopfzeile()}
-
-
 @pytest.fixture
 def api(tmp_path):
-    c = create_api(tmp_path / "kasse.db", ZUGANG).test_client()
+    c = create_api(tmp_path / "kasse.db").test_client()
 
     def anfrage(methode, adresse, **kw):
-        kw.setdefault("headers", KOPF)
         return c.open(f"/api/v1/{adresse}", method=methode, **kw)
     anfrage.roh = c
     return anfrage
@@ -34,25 +28,6 @@ def eingerichtet(api):
     assert api("PUT", "anteile", json={"monat": "2027-01", "werte": {
         "Anna|Einkauf": "100", "Ben|Einkauf": "100", "Anna|Haus/Garten": "100"}}).status_code == 200
     return api
-
-
-# ----------------------------------------------------------------------------- Anmeldung
-
-def test_ohne_anmeldung_401(api):
-    r = api("GET", "status", headers={})
-    assert r.status_code == 401
-    assert "Basic" in r.headers["WWW-Authenticate"]
-
-
-def test_falsches_passwort_401(api):
-    assert api("GET", "status", headers={"Authorization": Zugang("api", "falsch").kopfzeile()}).status_code == 401
-    assert api("GET", "status", headers={"Authorization": Zugang("kasse", "geheim").kopfzeile()}).status_code == 401
-
-
-def test_auch_swagger_braucht_anmeldung(api):
-    assert api.roh.get("/api/docs").status_code == 401
-    assert api.roh.get("/api/openapi.json").status_code == 401
-    assert api.roh.get("/api/docs", headers=KOPF).status_code == 200
 
 
 # ----------------------------------------------------------------------------- Vertrag und Fehlercodes
@@ -77,7 +52,7 @@ def test_betraege_als_exakte_brueche(eingerichtet):
 def test_koerper_passt_nicht_400(eingerichtet):
     r = eingerichtet("PUT", "einrichtung/startwerte", json={"monat": "2027-01"})
     assert r.status_code == 400 and "startmonat: fehlt" in r.get_json()["fehler"]
-    r = eingerichtet("PUT", "einrichtung/startwerte", data="kein json", headers={**KOPF, "Content-Type": "application/json"})
+    r = eingerichtet("PUT", "einrichtung/startwerte", data="kein json", headers={"Content-Type": "application/json"})
     assert r.status_code == 400
 
 
@@ -158,18 +133,18 @@ def test_alle_lese_endpunkte_antworten(eingerichtet):
 # ----------------------------------------------------------------------------- Swagger
 
 def test_openapi_beschreibt_alle_endpunkte(api):
-    spec = api.roh.get("/api/openapi.json", headers=KOPF).get_json()
+    spec = api.roh.get("/api/openapi.json").get_json()
     assert spec["openapi"].startswith("3.")
     operationen = {(m.upper(), p) for p, ops in spec["paths"].items() for m in ops}
     assert len(operationen) == len(ENDPUNKTE)
     assert ("PATCH", "/api/v1/kategorien/{name}") in operationen
     assert spec["paths"]["/api/v1/masken/{maske}"]["post"]["requestBody"]["content"]["application/json"]["schema"] == \
         {"$ref": "#/components/schemas/TabellenEingabeDTO"}
-    assert spec["components"]["securitySchemes"]["basic"]["scheme"] == "basic"
+    assert spec["info"]["version"] == "v1" and "security" not in spec          # zurzeit ohne Login
 
 
 def test_swagger_offline(api):
-    seite = api.roh.get("/api/docs", headers=KOPF).get_data(as_text=True)
+    seite = api.roh.get("/api/docs").get_data(as_text=True)
     assert "/api/openapi.json" in seite and "http" not in seite.replace("http-equiv", "")   # nichts aus dem Internet
-    assert api.roh.get("/api/docs/swagger-ui-bundle.js", headers=KOPF).status_code == 200
-    assert api.roh.get("/api/docs/../../app.py", headers=KOPF).status_code == 404
+    assert api.roh.get("/api/docs/swagger-ui-bundle.js").status_code == 200
+    assert api.roh.get("/api/docs/../../app.py").status_code == 404

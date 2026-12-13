@@ -1,5 +1,5 @@
 """B03 – Spendenmasken, Geldeingänge, Bearbeiten und Löschen im offenen Monat.
-(Die Haken „aus Spenden erstatten“ / „Spende“ gibt es seit v2.1 nicht mehr – dafür eigene Masken.)"""
+(Spenden haben eigene Masken, keine Haken in der Ausgaben-Maske.)"""
 
 import json
 from fractions import Fraction

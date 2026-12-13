@@ -12,10 +12,11 @@ from fractions import Fraction
 import pytest
 
 from wg_kasse.logik import (
-    SPENDENTOPF, Anteil, AusSpendentopf, Ausgabe, Einnahme, Fehler,
-    Kassenbuch, NachGewichten, NachSchluessel, Person, Spende, Teil,
-    Storno, Umbuchung, Zahlung, anzeigen, euro, kontostaende, kontrolle, naechster_monat, verteile,
+    SPENDENTOPF, Anteil, AusSpendentopf, Ausgabe, Einnahme, Fehler, Kassenbuch, NachGewichten, NachSchluessel,
+    Person, Spende, Teil, Storno, Umbuchung, Zahlung, euro, kontostaende, kontrolle, verteile,
 )
+from wg_kasse.anzeige import anzeigen
+from wg_kasse.monate import naechster_monat
 
 
 def wg_mit_drei_personen() -> Kassenbuch:
@@ -113,7 +114,7 @@ def test_startsaldo_wird_beruecksichtigt():
     assert kontostaende(buch)["Anna"] == euro("90")
 
 
-# --- Teile (Plan Abschnitt 2) --------------------------------------------------
+# --- Teile ---------------------------------------------------------------------
 
 def test_reifen_in_drei_teilen():
     # Ben bezahlt neue Reifen für 400 €:
@@ -160,7 +161,7 @@ def test_teile_als_betrag():
 
 
 def test_von_hand_aufteilen_gibt_es_nicht_mehr():
-    """Seit v1.1 (Wunsch der WG): nur noch Schlüssel, Spendentopf und km-Gewichte."""
+    """Nur Schlüssel, Spendentopf und km-Gewichte."""
     import wg_kasse.logik as logik
     assert not hasattr(logik, "Gleichmaessig") and not hasattr(logik, "FesteBetraege")
     assert "teile" not in Einnahme.__dataclass_fields__

@@ -15,24 +15,11 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from wg_kasse.logik import (
-    DIREKT_VOM_KONTO, OHNE_KATEGORIE, SPENDENTOPF, AusSpendentopf, Kassenbuch, NachGewichten, NachSchluessel,
-    Person, Posten, Teil, alle_posten, anzeigen, posten_aus_ausgabe, erwarteter_revolut_stand, gueltige_anteile, kontostaende, monat_von,
-    naechster_monat,
+    DIREKT_VOM_KONTO, OHNE_KATEGORIE, SPENDENTOPF, AusSpendentopf, Kassenbuch, NachSchluessel, Person, Posten,
+    Teil, alle_posten, posten_aus_ausgabe, erwarteter_revolut_stand, gueltige_anteile, kontostaende,
 )
-
-
-def monate(von: str, bis: str) -> list[str]:
-    """'2027-11', '2028-02' -> ['2027-11', '2027-12', '2028-01', '2028-02']"""
-    ergebnis, m = [], von
-    while m <= bis:
-        ergebnis.append(m)
-        m = naechster_monat(m)
-    return ergebnis
-
-
-def vormonat(monat: str) -> str:
-    jahr, mon = int(monat[:4]), int(monat[5:])
-    return f"{jahr - 1}-12" if mon == 1 else f"{jahr}-{mon - 1:02d}"
+from wg_kasse.anzeige import HINWEIS_DETAILS, anzeigen, prozent_text, zahl_kurz
+from wg_kasse.monate import monat_lang, monat_von, vormonat
 
 
 def posten_im_monat(buch: Kassenbuch, monat: str) -> list[Posten]:
@@ -123,7 +110,7 @@ def kontoauszug_kurz(buch: Kassenbuch, konto: str, monat: str, autos: dict | Non
 
 def ausgaben_je_kategorie(buch: Kassenbuch, monatsliste: list[str]) -> dict[str, dict[str, Fraction]]:
     """Summe der Ausgaben je Kategorie und Monat. Stornierte Ausgaben zählen nicht mit.
-    Mit dabei: Auszahlungen direkt vom Spendenkonto, wenn sie eine Kategorie haben.
+    Mit dabei: Auszahlungen direkt vom Revolut-Konto, wenn sie eine Kategorie haben.
     Nicht dabei: alles „ohne Kategorie“."""
     storniert = [s.original for s in buch.stornos]
     posten = [(a.kategorie, a.monat, a.betrag, a) for a in buch.ausgaben]
@@ -269,25 +256,6 @@ def anteile_uebersicht(buch: Kassenbuch, monat: str, kategorien: list[str]) -> t
     return personen, tabelle
 
 
-def anteil_text(a: Fraction) -> str:
-    """Fraction(290, 3) -> '96,7' (Ø Anteil, nur für die Anzeige gerundet)."""
-    return prozent_text(a).removesuffix(" %").removesuffix(",0")
-
-
-def prozent_text(p: Fraction) -> str:
-    """Fraction(100, 9) -> '11,1 %' (nur für die Anzeige gerundet)."""
-    return f"{Decimal(p.numerator) / Decimal(p.denominator):.1f} %".replace(".", ",")
-
-
-MONATSNAMEN = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September",
-               "Oktober", "November", "Dezember"]
-
-
-def monat_lang(monat: str) -> str:
-    """'2027-01' -> 'Januar 2027'"""
-    return f"{MONATSNAMEN[int(monat[5:]) - 1]} {monat[:4]}"
-
-
 def durchschnitt(werte: list[Fraction]) -> Fraction:
     return sum(werte, Fraction(0)) / len(werte) if werte else Fraction(0)
 
@@ -295,12 +263,6 @@ def durchschnitt(werte: list[Fraction]) -> Fraction:
 # =============================================================================
 # Texte
 # =============================================================================
-
-def zahl_kurz(f: Fraction) -> str:
-    """Fraction(1234, 100) -> '12,34', Fraction(50) -> '50' (exakt, ohne Rundung)."""
-    d = Decimal(f.numerator) / Decimal(f.denominator)
-    return format(d.normalize(), "f").replace(".", ",")
-
 
 def teile_kurz(teile: list[Teil]) -> str:
     """Kurzbeschreibung der Teile, z. B. '100 % Spendentopf' oder bei Autokosten '12,00 € Schlüssel Hausprojekt, 30,00 € nach km'."""
@@ -357,7 +319,7 @@ def _breiten(blatt, breiten: list[int]):
 def monatsuebersicht_excel(buch: Kassenbuch, monat: str, offen: bool, alle_monate: list[str],
                            details_blatt: bool = True, personen_blaetter: bool = True,
                            statistik_blatt: bool = True) -> bytes:
-    """Die Monatsübersicht zum Verschicken (Plan Abschnitt 6) als Excel-Datei."""
+    """Die Monatsübersicht zum Verschicken als Excel-Datei."""
     wb = Workbook()
     vorher, nachher = kontostaende(buch, vormonat(monat)), kontostaende(buch, monat)
     det = details(buch, monat)
@@ -411,7 +373,7 @@ def monatsuebersicht_excel(buch: Kassenbuch, monat: str, offen: bool, alle_monat
              lambda e: [e.datum.strftime("%d.%m.%Y"), e.person, e.betrag, e.notiz]),
             ("Spendeneinnahmen", [e for e in buch.spenden if monat_von(e.datum) == monat and e.betrag > 0],
              lambda e: [e.datum.strftime("%d.%m.%Y"), e.spender or "(anonym)", e.betrag, e.zweck]),
-            ("Ausgaben direkt vom Spendenkonto", [e for e in buch.spenden if monat_von(e.datum) == monat and e.betrag < 0],
+            ("Ausgaben direkt vom Revolut-Konto (aus Spenden)", [e for e in buch.spenden if monat_von(e.datum) == monat and e.betrag < 0],
              lambda e: [e.datum.strftime("%d.%m.%Y"), DIREKT_VOM_KONTO, -e.betrag,
                         f"{e.zweck} ({e.kategorie})" if e.kategorie else e.zweck]),
             ("Einnahmen", [e for e in buch.einnahmen if monat_von(e.datum) == monat],
@@ -445,8 +407,7 @@ def monatsuebersicht_excel(buch: Kassenbuch, monat: str, offen: bool, alle_monat
             for s, w in enumerate(werte, start=2):
                 if w:
                     _euro_zelle(b, z, s, w, fett=(s == len(werte) + 1), veraenderung=True)
-        b.cell(len(personen) + 3, 1, "Kategorien: Minus = eigener Kostenanteil, Plus = Gutschrift aus Einnahmen. "
-                                     "Sonstiges = Stornos, Umbuchungen.").font = Font(italic=True)
+        b.cell(len(personen) + 3, 1, HINWEIS_DETAILS).font = Font(italic=True)
         _breiten(b, [18, 12] + [15] * len(kategorien) + [12, 12, 14])
 
     # --- Blatt 4: Statistik ---

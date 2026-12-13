@@ -1,8 +1,5 @@
-[project]
-name = "wg-kasse"
-version = "0.1.0"
-requires-python = ">=3.14"
-
+# Nur die Einstellungen für die Tests (pytest). Die Versionen von CoSpend verwaltet GitHub (Tags/Releases).
 [tool.pytest.ini_options]
+addopts = "-p no:cacheprovider"          # kein Ordner .pytest_cache im Projekt
 pythonpath = ["."]
 testpaths = ["tests"]

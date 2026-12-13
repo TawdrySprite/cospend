@@ -219,23 +219,23 @@ def test_spendenausgaben_erstattet_und_spendenkonto_direkt(kasse):
     grunddaten(kasse.db_pfad)
     micra(kasse.db_pfad)
     oeffnen(kasse)                                                   # Ausgaben: nur Personen
-    assert "Spendenkonto (direkt)" not in zeile(kasse, 0).locator("select[name=wer] option").all_inner_texts()
+    assert "direkt vom Revolut-Konto" not in zeile(kasse, 0).locator("select[name=wer] option").all_inner_texts()
     oeffnen(kasse, "spendenausgaben")
     assert kasse.inner_text("nav.unter a.aktiv") == "Spendenausgaben"
     z = zeile(kasse, 0)
     kategorien = z.locator("select[name=kategorie] option").all_inner_texts()
-    assert kategorien[-1] == "Auto (Micra)"                          # seit v2.2 erlaubt, ganz unten unter „Autos“
+    assert kategorien[-1] == "Auto (Micra)"                          # erlaubt, ganz unten unter „Autos“
     assert z.locator("select[name=kategorie] optgroup").get_attribute("label") == "Autos"
-    assert z.locator("select[name=wer] option").all_inner_texts()[-1] == "Spendenkonto (direkt)"
+    assert z.locator("select[name=wer] option").all_inner_texts()[-1] == "direkt vom Revolut-Konto"
     # Zeile 1: Ben hat ausgelegt und bekommt es aus den Spenden erstattet, ohne Kategorie, mit Tag
     z.locator("input[name=datum]").fill("3")
     z.locator("select[name=wer]").select_option("Ben")
     z.locator("input[name=betrag]").fill("25")
     z.locator("input[name=kommentar]").fill("Saatgut")
-    # Zeile 2: direkt vom Spendenkonto, mit Kategorie und Tag
+    # Zeile 2: direkt vom Revolut-Konto, mit Kategorie und Tag
     z = zeile(kasse, 1)
     z.locator("input[name=datum]").fill("4")
-    z.locator("select[name=wer]").select_option("Spendenkonto (direkt)")
+    z.locator("select[name=wer]").select_option("direkt vom Revolut-Konto")
     z.locator("select[name=kategorie]").select_option("Hausprojekt")
     z.locator("input[name=betrag]").fill("20")
     z.locator("input[name=kommentar]").fill("an Tafel")

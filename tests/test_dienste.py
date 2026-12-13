@@ -1,5 +1,5 @@
 """
-Unittests für die Logikschicht (dienste.py) – ohne HTTP, ohne Oberfläche.
+Unittests für die Logikschicht (dienste/) – ohne HTTP, ohne Oberfläche.
 Die Rechenregeln selbst sind in test_logik/test_auto/test_datenbank geprüft; hier geht es um das,
 was die Logikschicht dazu tut: Eingaben lesen, Zeilennummern, DTOs, Prüfungen.
 """
@@ -30,7 +30,7 @@ def db(tmp_path):
     ("geldeingaenge", {"datum": "3", "von": "GmbH", "betrag": "20", "kategorie": "Einkauf"}, Einnahme),
     ("spendeneinnahmen", {"datum": "3", "betrag": "20"}, Spende),
     ("spendenausgaben", {"datum": "3", "wer": "Anna", "betrag": "5"}, Ausgabe),
-    ("spendenausgaben", {"datum": "3", "wer": "Spendenkonto (direkt)", "betrag": "5"}, Spende),
+    ("spendenausgaben", {"datum": "3", "wer": "direkt vom Revolut-Konto", "betrag": "5"}, Spende),
 ])
 def test_zeile_wird_zur_richtigen_art(maske, zeile, typ):
     assert type(d.eintrag_bauen(maske, zeile, "2027-01", ["Anna"])) is typ
@@ -44,9 +44,9 @@ def test_spendenausgabe_einer_person_hat_tag_und_spendentopf():
 
 @pytest.mark.parametrize("maske, zeile, meldung", [
     ("ausgaben", {"wer": "Anna", "betrag": "5"}, "Kategorie"),
-    ("ausgaben", {"wer": "Spendenkonto (direkt)", "kategorie": "Einkauf", "betrag": "5"}, "Spendenausgaben"),
+    ("ausgaben", {"wer": "direkt vom Revolut-Konto", "kategorie": "Einkauf", "betrag": "5"}, "Spendenausgaben"),
     ("spendenausgaben", {"wer": "Anna", "betrag": "5"}, "Tag"),                  # Tag immer Pflicht
-    ("spendenausgaben", {"wer": "Spendenkonto (direkt)", "betrag": "5"}, "Tag"),
+    ("spendenausgaben", {"wer": "direkt vom Revolut-Konto", "betrag": "5"}, "Tag"),
     ("spendenausgaben", {"datum": "3", "wer": "Anna", "betrag": "-5"}, "ohne Minus"),
     ("spendeneinnahmen", {"betrag": "5"}, "Tag"),
     ("spendeneinnahmen", {"datum": "3", "betrag": "-5"}, "immer ein Plus"),

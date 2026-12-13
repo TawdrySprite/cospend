@@ -11,22 +11,22 @@
 {%- endmacro %}
 
 {% block inhalt %}
-<h1 style="display:inline-block;margin-right:16px">{{ fz.name }}</h1>
+<h1 class="ueberschrift-neben">{{ fz.name }}</h1>
 <details class="aktion bearbeiten" id="fahrzeugbearbeiten"><summary>Bearbeiten…</summary>
   <form method="post" action="{{ url_for('fahrzeug_bearbeiten', name=fz.name) }}"
         onsubmit='return confirm({{ ("Änderungen an " ~ fz.name ~ " speichern? Halter und Verschleiß gelten ab der nächsten Abrechnung, gebuchte Abrechnungen bleiben unverändert.")|tojson }})'>
     <input type="hidden" name="aktion" value="aendern"><input type="hidden" name="teil" value="{{ teil }}">
     <table>
-      <tr><td>Name</td><td><input name="neuer_name" value="{{ fz.name }}" required style="width:12em">
+      <tr><td>Name</td><td><input name="neuer_name" value="{{ fz.name }}" required class="b12">
         {% if fz.kategorie == "Auto (" ~ fz.name ~ ")" %}<span class="hinweis">die Kategorie „{{ fz.kategorie }}“ wird mit umbenannt</span>{% endif %}</td></tr>
       <tr><td>Halter</td><td><select name="halter"><option value="">– keiner –</option>
         {% for p in personen %}<option{% if p == fz.halter %} selected{% endif %}>{{ p }}</option>{% endfor %}
         {% if fz.halter and fz.halter not in personen %}<option selected>{{ fz.halter }}</option>{% endif %}</select></td></tr>
-      <tr><td>Verschleißpauschale €/km</td><td><input name="verschleiss" style="width:9em"
+      <tr><td>Verschleißpauschale €/km</td><td><input name="verschleiss" class="b9"
           value="{{ fz.verschleiss_pro_km|zahl if fz.verschleiss_pro_km else '' }}" placeholder="leer = keine">
         <span class="hinweis">nur mit Halter</span></td></tr>
       <tr><td>km-Stand zu Beginn</td><td>{% if letzter_km == fz.km_start %}{# keine Fahrt: jede Fahrt endet über dem Start #}<input name="km_start"
-          value="{{ fz.km_start }}" inputmode="numeric" style="width:9em">{% else %}<input type="hidden" name="km_start"
+          value="{{ fz.km_start }}" inputmode="numeric" class="b9">{% else %}<input type="hidden" name="km_start"
           value="{{ fz.km_start }}">{{ fz.km_start }} <span class="hinweis">(nicht mehr änderbar – es gibt schon Fahrten)</span>{% endif %}</td></tr>
     </table>
     <button class="klein haupt">Änderungen speichern</button>
@@ -120,11 +120,11 @@
 <p>Gefahren: <b>{{ vorschau.gesamt_km|km }} km</b> · Kosten (Tanken + Fixkosten-Anteile): <b>{{ vorschau.kostenpool|euro }}</b>
    · Preis pro km: <b>{{ "%.4f"|format(vorschau.preis_pro_km)|replace(".", ",") }} €</b>
    {%- if vorschau.verschleiss %} · Verschleiß an {{ fz.halter }}: <b>{{ vorschau.verschleiss|euro }}</b>{% endif %}</p>
-<table style="display:inline-table;vertical-align:top;margin-right:24px">
+<table class="tabelle-neben mit-luecke">
   <thead><tr><th>Nutzer</th><th class="zahl">km</th></tr></thead>
   {% for n, k in vorschau.km.items()|sort(attribute=1, reverse=true) %}<tr><td>{{ n }}</td><td class="zahl">{{ k|km }}</td></tr>{% endfor %}
 </table>
-<table style="display:inline-table;vertical-align:top">
+<table class="tabelle-neben">
   <thead><tr><th>Konto</th><th class="zahl">Wirkung auf den Kontostand</th></tr></thead>
   {% for n, b in vorschau.wirkung.items()|sort %}<tr><td>{{ n }}</td><td class="zahl">{{ b|pm }}</td></tr>{% endfor %}
 </table>
@@ -157,4 +157,4 @@
 {% endblock %}
 
 
-{% block skript %}{% if teil != "abrechnung" %}{% include "tabelle_js.html" %}{% endif %}{% endblock %}
+{% block skript %}{% if teil != "abrechnung" %}<script src="{{ url_for('static', filename='tabelle.js') }}"></script>{% endif %}{% endblock %}

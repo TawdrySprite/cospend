@@ -22,7 +22,7 @@
 <form method="post" action="{{ url_for('stornieren') }}" class="leiste">
   <input type="hidden" name="tabelle" value="{{ tabelle }}"><input type="hidden" name="nr" value="{{ nr }}">
   <input type="hidden" name="zurueck" value="{{ zurueck }}">
-  <label>Grund (steht im Protokoll) <input name="grund" required style="width:24em" autofocus></label>
+  <label>Grund (steht im Protokoll) <input name="grund" required class="b24" autofocus></label>
   <button class="haupt">Stornieren</button>
   <a href="{{ zurueck }}">Abbrechen</a>
 </form>

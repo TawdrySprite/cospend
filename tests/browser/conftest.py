@@ -14,7 +14,8 @@ import threading
 
 import pytest
 
-os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", r"F:\playwright-browser")
+if os.path.isdir(r"F:\playwright-browser"):            # Browser-Ablage auf dem Entwicklungsrechner
+    os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", r"F:\playwright-browser")
 playwright_api = pytest.importorskip("playwright.sync_api")
 
 from werkzeug.serving import make_server  # noqa: E402
@@ -50,7 +51,7 @@ def kasse(server, browser, tmp_path, request):
     kasse.db_pfad   – Pfad der Test-Datenbank (für Kontrollen direkt in der Datenbank)
     kasse.dialoge   – Liste aller Rückfragen (confirm/prompt), die der Browser gezeigt hat
     kasse.antworten – Antworten für prompt()-Rückfragen (z. B. Grund), der Reihe nach"""
-    server.app.api.config["DB_PFAD"] = str(tmp_path / "kasse.db")     # die API hält die Datenbank (seit v2.0)
+    server.app.api.config["DB_PFAD"] = str(tmp_path / "kasse.db")     # die API hält die Datenbank
     kontext = browser.new_context(locale="de-DE", viewport={"width": 1400, "height": 900},
                                   accept_downloads=True)
     seite = kontext.new_page()

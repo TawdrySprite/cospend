@@ -115,7 +115,7 @@ def test_monatsansicht_auswahl_details_und_excel(kasse):
     kasse.select_option("select[name=m]", "2027-01")
     kasse.wait_for_url("**m=2027-01")
     assert "Monatsbericht 2027-01 – abgeschlossen" in kasse.inner_text("h1")
-    assert kasse.locator(".sprung").count() == 0                                 # Sprungleiste entfernt (Daniel)
+    assert kasse.locator(".sprung").count() == 0                                 # keine Sprungleiste
     kopf = kasse.locator("h3:has-text('Ausgaben') + table thead").inner_text()
     assert "bezahlt von" in kopf and "Betrag" in kopf                            # Spaltenüberschriften
     assert "Ausgaben (1) – Summe 30,00 €" in kasse.inner_text("main")
@@ -160,7 +160,7 @@ def test_anteile_falsche_eingabe_behaelt_die_anderen_werte(kasse):
 
 
 def bearbeiten(kasse, name):
-    """Öffnet „Bearbeiten…“ in der Zeile der Person (seit v2.2 stehen dort alle Aktionen) und gibt die Zeile zurück."""
+    """Öffnet „Bearbeiten…“ in der Zeile der Person (dort stehen alle Aktionen) und gibt die Zeile zurück."""
     zeile = kasse.locator(f"#personen tr:has(td b:text-is('{name}'))")
     zeile.locator("summary:has-text('Bearbeiten…')").click()
     return zeile
@@ -268,7 +268,7 @@ def test_person_umbenennen_im_browser(kasse):
 def test_zum_teilen_bilder_und_pdf_herunterladen(kasse):
     grunddaten(kasse.db_pfad)
     kasse.goto(kasse.url_basis + "/")
-    kasse.click("nav >> text=Berichte")                                 # seit v2.2 unter „Berichte“
+    kasse.click("nav >> text=Berichte")                                 # unter „Berichte“
     kasse.click("nav.unter >> text=Zum Teilen")
     for bild in ("#bild-kontostaende", "#bild-anteile"):                # Bilder im Browser wirklich geladen
         kasse.wait_for_function(f"document.querySelector('{bild}').naturalWidth > 0")

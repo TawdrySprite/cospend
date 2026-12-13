@@ -53,10 +53,10 @@
   {% endfor %}
   </tbody>
 </table>
-<p class="hinweis">Kategorien: Minus = eigener Kostenanteil, Plus = Gutschrift aus Einnahmen. Sonstiges = Stornos, Umbuchungen.</p>
+<p class="hinweis">{{ HINWEIS_DETAILS }}</p>
 
 <h2 id="eintraege">Einträge</h2>
-{% set titel = {"ausgaben": "Ausgaben", "zahlungen": "Zahlungen", "spenden": "Spenden (+ eingegangen / − direkt vom Spendenkonto ausgezahlt)", "einnahmen": "Einnahmen"} %}
+{% set titel = {"ausgaben": "Ausgaben", "zahlungen": "Zahlungen", "spenden": "Spenden (+ eingegangen / − direkt vom Revolut-Konto ausgezahlt)", "einnahmen": "Einnahmen"} %}
 {% set kopf = {"ausgaben": ("", "bezahlt von", "Kategorie", "Kommentar"),
                "zahlungen": ("Datum", "Person", "", "Notiz"),
                "spenden": ("Datum", "Spender / Empfänger", "", "Zweck"),
@@ -97,7 +97,7 @@
 {% for n in personen %}
 <details>
   <summary>{{ n }} – Veränderung {{ details[n].summe|pm }}</summary>
-  <table style="margin: 6px 0 12px 16px">
+  <table class="eingerueckt">
     {% for p in kontoauszuege[n] %}
       <tr><td>{{ p.art }}</td><td>{{ p.kategorie }}</td><td>{{ p.text }}</td><td class="zahl">{{ p.betrag|pm }}</td></tr>
     {% else %}<tr><td class="hinweis">keine Buchungen</td></tr>{% endfor %}

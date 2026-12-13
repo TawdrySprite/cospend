@@ -21,16 +21,13 @@ from fpdf.enums import MethodReturnValue
 from PIL import Image, ImageDraw, ImageFont
 
 from wg_kasse import bericht
-from wg_kasse.logik import DIREKT_VOM_KONTO, SPENDENTOPF, Kassenbuch, anzeigen, erwarteter_revolut_stand, kontostaende, monat_von
+from wg_kasse.logik import DIREKT_VOM_KONTO, SPENDENTOPF, Kassenbuch, erwarteter_revolut_stand, kontostaende
+from wg_kasse.anzeige import HINWEIS_DETAILS, anteil_text, anzeigen, euro_pm, prozent_text, zahl_kurz
+from wg_kasse.monate import monat_lang, monat_von, vormonat
 
 SCHRIFT = Path(__file__).parent / "schrift"
 GRUEN, ROT, GRAU, DUNKEL = (26, 127, 55), (198, 40, 40), (107, 118, 132), (31, 41, 55)
 HELL, KOPF, GELB = (244, 246, 249), (232, 236, 241), (255, 243, 205)
-
-
-def euro_pm(b: Fraction) -> str:
-    """Veränderung mit Vorzeichen: '+12,00 €' / '-12,00 €'."""
-    return ("+" if b > 0 else "") + anzeigen(b)
 
 
 def farbe_von(b: Fraction):
@@ -66,7 +63,7 @@ def kontostaende_bild(buch: Kassenbuch, monat: str, vorlaeufig: bool) -> bytes:
     rand, zeile_h = 28 * S, 38 * S
     name_b = max(_breite(n, normal) for n, _ in zeilen)
     zahl_b = max(_breite(anzeigen(b), zahl) for _, b in zeilen)
-    untertitel = f"Ende {bericht.monat_lang(monat)}" + (" – vorläufig" if vorlaeufig else "")
+    untertitel = f"Ende {monat_lang(monat)}" + (" – vorläufig" if vorlaeufig else "")
     hinweis = "Plus = Guthaben · Minus = Schulden"
     breite = max(name_b + zahl_b + 60 * S, _breite("Kontostände", titel), _breite(untertitel, normal),
                  _breite(hinweis, klein)) + 2 * rand
@@ -128,7 +125,7 @@ def anteile_bild(buch: Kassenbuch, monat: str, kategorien: list[str], alle_monat
             inhalt_b = max(inhalt_b, _breite(f"statt {anzeigen(solidaritaet[k]['tatsaechlich'])}", klein) + 22 * S,
                            _breite(anzeigen(solidaritaet[k]["wenn_alle"]), fett) + 22 * S)
         spalten_b.append(max(inhalt_b, max(_breite(z, fett) for z in _umbrechen(k, fett, 130 * S)) + 22 * S))
-    untertitel = f"gültig im {bericht.monat_lang(monat)}"
+    untertitel = f"gültig im {monat_lang(monat)}"
     hinweis = ["Oben: Anteil (0–100). Darunter: Anteil an den Kosten der Kategorie",
                "= eigener Anteil ÷ Summe aller Anteile der Kategorie."]
     if solidaritaet:
@@ -165,8 +162,8 @@ def anteile_bild(buch: Kassenbuch, monat: str, kategorien: list[str], alle_monat
         for k, b in zip(kategorien, spalten_b):
             anteil, prozent = tabelle[k][n]
             if anteil:
-                d.text((x + b // 2, y + 6 * S), bericht.zahl_kurz(anteil), font=normal, fill=DUNKEL, anchor="ma")
-                d.text((x + b // 2, y + 28 * S), bericht.prozent_text(prozent), font=klein, fill=GRAU, anchor="ma")
+                d.text((x + b // 2, y + 6 * S), zahl_kurz(anteil), font=normal, fill=DUNKEL, anchor="ma")
+                d.text((x + b // 2, y + 28 * S), prozent_text(prozent), font=klein, fill=GRAU, anchor="ma")
             else:
                 d.text((x + b // 2, y + zeile_h // 2), "–", font=normal, fill=GRAU, anchor="mm")
             x += b
@@ -177,7 +174,7 @@ def anteile_bild(buch: Kassenbuch, monat: str, kategorien: list[str], alle_monat
     x = rand + name_b
     for k, b in zip(kategorien, spalten_b):
         werte = [a for a, _ in tabelle[k].values() if a]
-        d.text((x + b // 2, y + 6 * S), bericht.zahl_kurz(sum(werte, Fraction(0))), font=fett, fill=DUNKEL, anchor="ma")
+        d.text((x + b // 2, y + 6 * S), zahl_kurz(sum(werte, Fraction(0))), font=fett, fill=DUNKEL, anchor="ma")
         d.text((x + b // 2, y + 28 * S), f"{len(werte)} Pers.", font=klein, fill=GRAU, anchor="ma")
         x += b
     # Ø Anteil und „wenn alle 100“
@@ -190,7 +187,7 @@ def anteile_bild(buch: Kassenbuch, monat: str, kategorien: list[str], alle_monat
         for k, b in zip(kategorien, spalten_b):
             summe = sum((a for a, _ in tabelle[k].values()), Fraction(0))
             if bewohner:
-                d.text((x + b // 2, y + 6 * S), bericht.anteil_text(summe / bewohner), font=fett, fill=DUNKEL, anchor="ma")
+                d.text((x + b // 2, y + 6 * S), anteil_text(summe / bewohner), font=fett, fill=DUNKEL, anchor="ma")
                 d.text((x + b // 2, y + 28 * S), "von 100", font=klein, fill=GRAU, anchor="ma")
             if k in solidaritaet:
                 s = solidaritaet[k]
@@ -323,10 +320,10 @@ def monatsbericht_pdf(buch: Kassenbuch, monat: str, offen: bool, alle_monate: li
     vollstaendig=False: Kontoauszüge zusammengefasst (für Rückfragen, Plenum).
     vollstaendig=True:  jede einzelne Buchung, jede Person auf eigener Seite (Expertendatei).
     autos: die im Monat gebuchten Autoabrechnungen (siehe bericht.kontoauszug_kurz)."""
-    name = bericht.monat_lang(monat)
+    name = monat_lang(monat)
     pdf = _PDF(f"CoSpend – Monatsbericht {name}" + (" – vollständig" if vollstaendig else "")
                + (" (vorläufig – Monat noch offen)" if offen else ""))
-    vorher, nachher = kontostaende(buch, bericht.vormonat(monat)), kontostaende(buch, monat)
+    vorher, nachher = kontostaende(buch, vormonat(monat)), kontostaende(buch, monat)
     det = bericht.details(buch, monat)
     personen = [p.name for p in buch.personen
                 if vorher[p.name] or nachher[p.name] or det[p.name]["summe"] or p.wohnt_im(monat)]
@@ -362,7 +359,7 @@ def monatsbericht_pdf(buch: Kassenbuch, monat: str, offen: bool, alle_monate: li
              lambda e: [e.datum.strftime("%d.%m.%Y"), e.person, e.betrag, e.notiz]),
             ("Spendeneinnahmen", [e for e in buch.spenden if monat_von(e.datum) == monat and e.betrag > 0],
              lambda e: [e.datum.strftime("%d.%m.%Y"), e.spender or "(anonym)", e.betrag, e.zweck]),
-            ("Ausgaben direkt vom Spendenkonto", [e for e in buch.spenden if monat_von(e.datum) == monat and e.betrag < 0],
+            ("Ausgaben direkt vom Revolut-Konto (aus Spenden)", [e for e in buch.spenden if monat_von(e.datum) == monat and e.betrag < 0],
              lambda e: [e.datum.strftime("%d.%m.%Y"), DIREKT_VOM_KONTO, -e.betrag,
                         f"{e.zweck} ({e.kategorie})" if e.kategorie else e.zweck]),
             ("Einnahmen", [e for e in buch.einnahmen if monat_von(e.datum) == monat],
@@ -388,8 +385,7 @@ def monatsbericht_pdf(buch: Kassenbuch, monat: str, offen: bool, alle_monate: li
                   for n in personen]
         pdf.tabelle(kopf, zeilen, [34] + [zahl_b] * (len(kopf) - 1), set(range(1, len(kopf))),
                     8 if len(kopf) <= 10 else 7)
-        pdf.absatz("Kategorien: Minus = eigener Kostenanteil, Plus = Gutschrift aus Einnahmen. "
-                   "Sonstiges = Stornos, Umbuchungen.")
+        pdf.absatz(HINWEIS_DETAILS)
 
     # --- Statistik ---
     if statistik:
@@ -403,13 +399,13 @@ def monatsbericht_pdf(buch: Kassenbuch, monat: str, offen: bool, alle_monate: li
                 gesamt[m] = gesamt.get(m, Fraction(0)) + w
         zeilen, gelb = [], set()
         for nr, (k, werte) in enumerate(list(je_kat.items()) + [("Gesamt", gesamt)]):
-            jetzt, vor = werte.get(monat, Fraction(0)), werte.get(bericht.vormonat(monat), Fraction(0))
+            jetzt, vor = werte.get(monat, Fraction(0)), werte.get(vormonat(monat), Fraction(0))
             schnitt = bericht.durchschnitt([werte.get(m, Fraction(0)) for m in bis_hier if m < monat][-6:])
             if schnitt > 0 and jetzt > schnitt * Fraction(5, 4):
                 gelb.add(nr)
             aenderung = f"{float((jetzt - vor) / vor * 100):+.0f} %".replace("-", "−") if vor else ""
             zeilen.append([Z(k, fett=k == "Gesamt"), Z(anzeigen(jetzt), fett=True), anzeigen(vor), anzeigen(schnitt), aenderung])
-        pdf.tabelle(["Kategorie", monat, bericht.vormonat(monat), "Ø 6 Monate davor", "zum Vormonat"],
+        pdf.tabelle(["Kategorie", monat, vormonat(monat), "Ø 6 Monate davor", "zum Vormonat"],
                     zeilen, [50, 30, 32, 38, 32], {1, 2, 3, 4}, hervorheben=gelb)
         pdf.absatz("Gelb = mehr als 25 % über dem Durchschnitt der 6 Monate davor. Stornierte Ausgaben zählen nicht mit.")
         pro_anteil = bericht.kosten_pro_anteil(buch, bis_hier)
@@ -422,20 +418,20 @@ def monatsbericht_pdf(buch: Kassenbuch, monat: str, offen: bool, alle_monate: li
                     gelb.add(nr)
                 text = lambda w: "–" if w is None else anzeigen(w)
                 aenderung = f"{float(v['aenderung']):+.0f} %".replace("-", "−") if v["aenderung"] is not None else ""
-                koepfe = bericht.zahl_kurz(zeile["koepfe"][monat]) if monat in zeile["koepfe"] else ""
+                koepfe = zahl_kurz(zeile["koepfe"][monat]) if monat in zeile["koepfe"] else ""
                 zeilen.append([Z(k, fett=k == "Gesamt"), Z(text(v["jetzt"]), fett=True), text(v["vor"]),
                                text(v["schnitt"]), aenderung, koepfe])
-            pdf.tabelle(["Kategorie", monat, bericht.vormonat(monat), "Ø 6 Monate", "zum Vormonat", "volle Anteile"],
+            pdf.tabelle(["Kategorie", monat, vormonat(monat), "Ø 6 Monate", "zum Vormonat", "volle Anteile"],
                         zeilen, [40, 24, 24, 26, 32, 36], {1, 2, 3, 4, 5}, hervorheben=gelb)
             pdf.absatz("Pro voller Anteil = Ausgaben der Kategorie ÷ (Summe der Anteile ÷ 100): so viel hat jemand mit "
                        "Anteil 100 gezahlt. Ein- und Auszüge verändern diese Zahl nicht – steigt sie, ist es wirklich "
                        "teurer geworden. Autos fehlen hier (dort wird nach km abgerechnet).")
         for titel, tabelle in bericht.wenn_alle_100_zeitraeume(buch, alle_monate, monat):
             pdf.ueberschrift(f"Wenn alle 100 eintragen würden ({titel})", 12)
-            zeilen = [[Z(k, fett=k == "Gesamt"), "" if w["anteil"] is None else bericht.anteil_text(w["anteil"]),
+            zeilen = [[Z(k, fett=k == "Gesamt"), "" if w["anteil"] is None else anteil_text(w["anteil"]),
                        anzeigen(w["tatsaechlich"]), anzeigen(w["wenn_alle"]),
                        Z(f"+{anzeigen(w['mehr'])}" if w["mehr"] else "–", ROT if w["mehr"] > 0 else DUNKEL, True),
-                       f"+{bericht.prozent_text(w['prozent'])}" if w["prozent"] else ""]
+                       f"+{prozent_text(w['prozent'])}" if w["prozent"] else ""]
                       for k, w in tabelle.items()]
             pdf.tabelle(["Kategorie", "Ø Anteil", "tatsächlich", "wenn alle 100", "Mehrkosten", "in %"],
                         zeilen, [44, 24, 28, 30, 30, 26], {1, 2, 3, 4, 5})
@@ -495,7 +491,7 @@ def autoabrechnung_pdf(von: str, bis: str, fahrzeuge: list[tuple[str, object, di
     for name, e, wirkung in fahrzeuge:
         pdf.seite()
         pdf.ueberschrift(f"Autoabrechnung {name} – {von} bis {bis}", 15)
-        pdf.tabelle(["", ""], [["Gefahrene km", bericht.zahl_kurz(Fraction(e.gesamt_km).limit_denominator(10))],
+        pdf.tabelle(["", ""], [["Gefahrene km", zahl_kurz(Fraction(e.gesamt_km).limit_denominator(10))],
                                ["Kosten (Tanken + Fixkosten-Anteile)", anzeigen(e.kostenpool)],
                                ["Preis pro km", f"{float(e.preis_pro_km):.4f} €".replace(".", ",")],
                                ["Verschleißpauschale gesamt", anzeigen(e.verschleiss) if e.verschleiss else "–"]],

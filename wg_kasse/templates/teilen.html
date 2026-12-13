@@ -9,7 +9,7 @@
   <label>Monat <select name="m" onchange="this.form.submit()">
     {% for m in monate|reverse %}<option{% if m == monat %} selected{% endif %}>{{ m }}</option>{% endfor %}
   </select></label>
-  {% if offen %}<span class="meldung fehler" style="margin:0">Monat {{ monat }} ist noch offen – die Bilder sind als „vorläufig“ markiert.</span>{% endif %}
+  {% if offen %}<span class="meldung fehler ohne-abstand">Monat {{ monat }} ist noch offen – die Bilder sind als „vorläufig“ markiert.</span>{% endif %}
 </form>
 
 <div class="teilen">

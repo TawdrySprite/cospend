@@ -10,7 +10,6 @@ Das Programm rundet nicht. Erlaubt ist daher höchstens 1 Cent pro Kategorie,
 bei 9 Kategorien also höchstens 9 Cent pro Person.
 """
 
-from fractions import Fraction
 
 from wg_kasse.logik import Anteil, Ausgabe, Kassenbuch, Person, euro, kontostaende
 

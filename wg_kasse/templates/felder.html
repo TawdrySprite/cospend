@@ -1,5 +1,5 @@
 {# Ein Eingabefeld in einer Tabellenzeile. Feldarten:
-   person, zahler (Personen + Spendenkonto direkt), geber (Von wem: Vorschläge + freier Text),
+   person, zahler (Personen + „direkt vom Revolut-Konto“), geber (Von wem: Vorschläge + freier Text),
    kategorie, mitfahrer ("Für wen": Personen + Kategorien), km_anfang, betrag, haken (Kästchen),
    datum (Tag im gewählten Monat), datum_frei (TT.MM. oder TT.MM.JJJJ), zahl, monat, text #}
 {% macro feld(feld, art, wert) -%}
@@ -7,7 +7,7 @@
     <select name="{{ feld }}"><option value=""></option>
       {%- for p in personen %}<option{% if p == wert %} selected{% endif %}>{{ p }}</option>{% endfor -%}
     </select>
-  {%- elif art == "zahler" -%}{# Ausgaben: eine Person hat ausgelegt – oder es ging direkt vom Spendenkonto #}
+  {%- elif art == "zahler" -%}{# Ausgaben: eine Person hat ausgelegt – oder es ging direkt vom Revolut-Konto #}
     <select name="{{ feld }}" class="zahler"><option value=""></option>
       <optgroup label="ausgelegt von">
       {%- for p in personen %}<option{% if p == wert %} selected{% endif %}>{{ p }}</option>{% endfor -%}
@@ -17,7 +17,7 @@
       </optgroup>
     </select>
   {%- elif art == "geber" -%}{# Geldeingänge: Person -> Zahlung, sonst Einnahme; Vorschläge aus der Liste #}
-    <input name="{{ feld }}" value="{{ wert or '' }}" list="geber-liste" autocomplete="off" placeholder="Person, GmbH, Verein …" style="min-width:14em">
+    <input name="{{ feld }}" value="{{ wert or '' }}" list="geber-liste" autocomplete="off" placeholder="Person, GmbH, Verein …" class="mind-b14">
   {%- elif art == "haken" -%}{# Ein Kästchen schickt der Browser nur mit, wenn es angehakt ist – deshalb
        steht der Wert in einem versteckten Feld daneben ("ja" oder leer), so bleiben die Zeilen in der Reihe #}
     <input type="hidden" name="{{ feld }}" value="{{ 'ja' if wert else '' }}"><input type="checkbox" class="haken"
@@ -39,15 +39,15 @@
       <optgroup label="Kategorien">{% for k in kategorien %}<option{% if k == wert %} selected{% endif %}>{{ k }}</option>{% endfor %}</optgroup>
     </select>
   {%- elif art == "betrag" -%}
-    <input name="{{ feld }}" value="{{ wert or '' }}" inputmode="decimal" autocomplete="off" class="betrag" style="text-align:right">
+    <input name="{{ feld }}" value="{{ wert or '' }}" inputmode="decimal" autocomplete="off" class="betrag rechts">
   {%- elif art == "datum" -%}
-    <input name="{{ feld }}" value="{{ wert or '' }}" autocomplete="off" placeholder="Tag" style="width:5em">
+    <input name="{{ feld }}" value="{{ wert or '' }}" autocomplete="off" placeholder="Tag" class="b5">
   {%- elif art == "datum_frei" -%}
-    <input name="{{ feld }}" value="{{ wert or '' }}" autocomplete="off" placeholder="TT.MM." style="width:7em">
+    <input name="{{ feld }}" value="{{ wert or '' }}" autocomplete="off" placeholder="TT.MM." class="b7">
   {%- elif art == "km_anfang" -%}{# nur Anzeige: immer das Ende der vorigen Fahrt (ändert sich, wenn diese korrigiert wird) #}
     <span class="km-anfang"></span>
   {%- elif art == "zahl" -%}
-    <input name="{{ feld }}" value="{{ wert if wert is not none else '' }}" inputmode="numeric" autocomplete="off" style="text-align:right;width:8em">
+    <input name="{{ feld }}" value="{{ wert if wert is not none else '' }}" inputmode="numeric" autocomplete="off" class="rechts b8">
   {%- elif art == "monat" -%}
     <input type="month" name="{{ feld }}" value="{{ wert or '' }}">
   {%- else -%}

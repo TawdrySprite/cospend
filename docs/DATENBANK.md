@@ -4,7 +4,7 @@ Alle Daten liegen in **einer SQLite-Datei** (`daten/wg_kasse.db`).
 **Warum SQLite?** Eine einzige Datei lässt sich kopieren und sichern. Man braucht keinen Datenbank-Server,
 und Python bringt SQLite schon mit.
 
-Stand: **Schema-Version 5** (CoSpend 2.1.0). Wie das Schema entstanden ist, steht in `wg_kasse/migrationen.py`.
+Aktuell: **Schema-Version 6**. Wie das Schema entstanden ist, steht in `wg_kasse/migrationen.py`.
 Wie man es ändert, steht in [SCHEMA_AENDERN.md](SCHEMA_AENDERN.md).
 
 ## Grundsätze (gelten für alle Tabellen)
@@ -15,7 +15,7 @@ Wie man es ändert, steht in [SCHEMA_AENDERN.md](SCHEMA_AENDERN.md).
 | **Datum als `'JJJJ-MM-TT'`, Monat als `'JJJJ-MM'`** | Diese Texte sortieren und vergleichen sich richtig (`'2027-01' < '2027-02'`), und man kann sie ohne Umrechnung lesen. |
 | **Namen als Schlüssel** (Person, Kategorie, Fahrzeug) statt Nummern | Man kann die Datei ohne Programm lesen und sie sich in einer WG gut merken. Umbenennen ändert den Namen überall in **einer** Transaktion (`person_umbenennen`, `kategorie_umbenennen`). |
 | **`REFERENCES`** (Fremdschlüssel) mit `PRAGMA foreign_keys = ON` | Tippfehler in Namen werden abgelehnt, und eine Person mit Einträgen lässt sich nicht löschen. |
-| **Nichts wird überschrieben, was abgeschlossen ist** | Abgeschlossene Monate sind gesperrt; Korrekturen laufen über Stornos im offenen Monat. Das prüft `datenbank.py`, nicht die Datenbank selbst. |
+| **Nichts wird überschrieben, was abgeschlossen ist** | Abgeschlossene Monate sind gesperrt; Korrekturen laufen über Stornos im offenen Monat. Das prüft der Datenzugriff (`wg_kasse/datenbank/`), nicht die Datenbank selbst. |
 | **Jede Änderung im Protokoll** (Tabelle `protokoll`) | Damit man nachvollziehen kann, wer wann was geändert hat (Kassenprüfung). |
 | **Berechnetes wird NICHT gespeichert** (Kontostände, Anteile in €) | Die Kontostände werden aus den Einträgen immer neu berechnet. So kann eine gespeicherte Summe nie veralten oder falsch sein. |
 
@@ -55,7 +55,7 @@ wurde, und das Wieder-Öffnen löscht genau eine Zeile.
 |---|---|---|
 | `name` | Schlüssel | |
 | `aktiv` | 1/0 | Inaktive Kategorien verschwinden aus den Auswahllisten. Alte Einträge brauchen sie aber weiter, deshalb wird nichts gelöscht. |
-| `fahrtenbuch` | 1/0, seit v1.1 (Migration 4) | ob die Kategorie im Fahrtenbuch bei „Für wen“ auswählbar ist (gilt für alle Fahrzeuge) |
+| `fahrtenbuch` | 1/0 (Migration 4) | ob die Kategorie im Fahrtenbuch bei „Für wen“ auswählbar ist (gilt für alle Fahrzeuge) |
 
 Die Kategorie **„(ohne Kategorie)“** ist ein unsichtbarer Platzhalter (Migration 3). Sie gilt für Ausgaben,
 die „aus Spenden erstattet“ werden, wenn keine Kategorie gewählt ist. *Warum?* `ausgaben.kategorie` ist Pflicht
@@ -79,7 +79,7 @@ der nicht nach dem Monat beginnt.
 | `kategorie` | wonach verteilt wird |
 | `teile` | Verteilung als JSON. `'[]'` = Normalfall (nach dem Schlüssel der Kategorie); `[{"art":"spendentopf","prozent":"100"}]` = Spendenausgabe, die einer Person erstattet wird; die Autoabrechnung schreibt `[{"art":"gewichte","werte":{…}}]` (nach km). **Nur vom Programm gesetzt.** |
 | `kommentar` | Text |
-| `datum` | Tag (`JJJJ-MM-TT`), **nur bei Spendenausgaben** (Pflicht in der Maske), sonst `NULL`; seit v2.1 (Migration 5). *Warum nur dort?* Normale Ausgaben werden nach dem Monat abgerechnet und brauchen keinen Tag. Bei Spendenausgaben hat der Kassenwart den Tag am 02.12.2026 als Pflicht festgelegt, genau wie bei Auszahlungen direkt vom Spendenkonto. Der Tag geht nicht in die Rechnung ein. |
+| `datum` | Tag (`JJJJ-MM-TT`), **nur bei Spendenausgaben** (Pflicht in der Maske), sonst `NULL` (Migration 5). *Warum nur dort?* Normale Ausgaben werden nach dem Monat abgerechnet und brauchen keinen Tag. Bei Spendenausgaben ist der Tag Pflicht, genau wie bei Auszahlungen direkt vom Revolut-Konto, damit man sie im Kontoauszug findet. Der Tag geht nicht in die Rechnung ein. |
 
 In der Oberfläche stehen Ausgaben mit `teile` = 100 % Spendentopf unter **Spendenausgaben**, alle anderen
 unter **Ausgaben**.
@@ -88,17 +88,19 @@ unter **Ausgaben**.
 für drei seltene Fälle zu viel Aufwand.
 
 **`einnahmen`**: Geld von außen (GmbH, Verein …), gutgeschrieben nach dem Schlüssel der Kategorie:
-`id, datum, betrag, kategorie, von, teile (seit v1.1 immer '[]'), kommentar`.
+`id, datum, betrag, kategorie, von, teile (immer `'[]'`), kommentar`.
 **`zahlungen`**: eine Person zahlt ein (+) oder bekommt ausgezahlt (−): `id, person, datum, betrag, notiz`.
 **`spenden`**: `id, datum, betrag, spender, zweck, kategorie`. Ein **Plus** ist eine eingegangene Spende (in den
-Spendentopf). Ein **Minus** heißt „direkt vom Spendenkonto bezahlt“. Nur dann gibt es eine `kategorie`
+Spendentopf). Ein **Minus** heißt „direkt vom Revolut-Konto bezahlt“ (aus dem Spendentopf). Nur dann gibt es eine `kategorie`
 (Migration 2), die für die Statistik zählt.
 
 *Warum haben Einnahmen, Zahlungen und Spenden ein **Datum**, Ausgaben aber nur einen Monat?* Die ersten drei
 laufen über das Revolut-Konto und stehen im Kontobuch. Dort müssen sie mit dem Kontoauszug zusammenpassen.
 
-**`umbuchungen`**: `id, monat, von_konto, an_konto, betrag, text`. Interne Umbuchungen zwischen Konten.
-Bisher nur der Rundungsausgleich bei der Endabrechnung: Bruchteile eines Cents gehen an den Spendentopf.
+**`umbuchungen`**: `id, monat, von_konto, an_konto, betrag, text`. Der **Rundungsausgleich** bei der
+Endabrechnung: Bleibt bei einer Person ein Bruchteil eines Cents übrig, wird er mit dem Spendentopf verrechnet,
+damit ihr Konto auf genau 0 steht. Anders entstehen keine Umbuchungen; in der Oberfläche trägt man sie nicht
+ein. In den Details des Monatsberichts zählen sie unter „Sonstiges“.
 **`stornos`**: `id, monat (offener Monat), datum, tabelle, eintrag, grund`, `UNIQUE(tabelle, eintrag)`.
 *Warum Storno statt Löschen?* Abgeschlossene Monate bleiben unverändert. Der Storno macht den Eintrag im offenen
 Monat **exakt** rückgängig, mit den Anteilen von damals. Jeder Eintrag lässt sich nur einmal stornieren.
@@ -106,7 +108,6 @@ Monat **exakt** rückgängig, mit den Anteilen von damals. Jeder Eintrag lässt 
 ### Revolut-Kontobuch
 
 Es gibt **ein** Revolut-Konto; der Spendentopf ist nur der Teil des Kontostands, der Spendengeld ist.
-(Bis 13.12.2026 gab es ein Spenden-Unterkonto mit Überträgen; Migration 6 hat das entfernt.)
 **`kontobuch_haken`**: `tabelle, nr, datum, betrag`. Eine Kontobuch-Zeile ist durch `tabelle` + `nr` eindeutig. „Diese Zeile stimmt mit dem Auszug.“ *Warum werden
 Datum und Betrag mitgespeichert?* Ändert sich die Zeile später, passt der Haken nicht mehr und gilt als offen.
 So hakt man nichts ab, was man nicht wirklich verglichen hat.
@@ -120,7 +121,7 @@ könnten sie sich widersprechen.
 **`tankungen`**: `id, fahrzeug, datum, betrag, bezahlt_von, kommentar`.
 **`fixkosten`**: `id, fahrzeug, bezeichnung, betrag, bezahlt_von, gueltig_von, gueltig_bis`. Einmal im Voraus
 bezahlt; jede Abrechnung verrechnet den Teil, der in ihren Zeitraum fällt.
-**`sonstige_fahrzeugkosten`**: `id, fahrzeug, datum, betrag, bezahlt_von, bezeichnung, teile (seit v1.1 '[]')`.
+**`sonstige_fahrzeugkosten`**: `id, fahrzeug, datum, betrag, bezahlt_von, bezeichnung, teile (immer `'[]'`)`.
 **`auto_abrechnungen`**: `id, fahrzeug, von, bis, ausgaben (JSON-Liste der erzeugten Ausgaben-Nummern),
 erstellt_am`. Die Abrechnung erzeugt normale Ausgaben im Monat `bis`. Über die Nummern lässt sie sich
 wieder aufheben.
@@ -130,15 +131,17 @@ wieder aufheben.
 **`protokoll`**: `id, zeitpunkt, aktion, was, alt (JSON), neu (JSON), grund`. Hier wird nur angefügt, nie
 geändert.
 **`schema_version`**: `nummer, beschreibung, ausgefuehrt_am`. Welche Migrationen in dieser Datei schon
-gelaufen sind (seit v2.0). Siehe [SCHEMA_AENDERN.md](SCHEMA_AENDERN.md).
+gelaufen sind. Siehe [SCHEMA_AENDERN.md](SCHEMA_AENDERN.md).
 
 ## Migrationen bisher
 
-| Nr. | Was | seit |
-|---|---|---|
-| 1 | Grundschema (alle Tabellen wie in CoSpend 1.0.0) | 1.0.0 |
-| 2 | `spenden.kategorie` | 1.0.0 (nachgerüstet am 02.12.2026) |
-| 3 | Platzhalter-Kategorie „(ohne Kategorie)“ | 1.0.0 |
-| 4 | `kategorien.fahrtenbuch` | 1.1.0 |
-| 5 | `ausgaben.datum` (Tag bei Spendenausgaben) | 2.1.0 |
-| 6 | kein Spenden-Unterkonto mehr: Tabelle `uebertraege`, Einstellung `unterkonto_start` und Spalte `kontobuch_haken.konto` entfernt | 2.3.0 |
+| Nr. | Was |
+|---|---|
+| 1 | Grundschema |
+| 2 | `spenden.kategorie` |
+| 3 | Platzhalter-Kategorie „(ohne Kategorie)“ |
+| 4 | `kategorien.fahrtenbuch` |
+| 5 | `ausgaben.datum` (Tag bei Spendenausgaben) |
+| 6 | kein Spenden-Unterkonto mehr: Tabelle `uebertraege`, Einstellung `unterkonto_start` und Spalte `kontobuch_haken.konto` entfernt |
+
+Wann welche Migration dazukam, steht in der Git-Historie.

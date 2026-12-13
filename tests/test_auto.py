@@ -14,10 +14,7 @@ from wg_kasse.auto import (
     Fahrt, Fahrzeug, Fixkosten, SonstigeKosten, Tankung, abrechnen,
     anzahl_monate, gemeinsame_monate, km_pro_nutzer, offener_rest,
 )
-from wg_kasse.logik import (
-    SPENDENTOPF, Anteil, AusSpendentopf, Fehler, Kassenbuch, NachSchluessel, Person, Teil,
-    euro, kontostaende, kontrolle,
-)
+from wg_kasse.logik import Anteil, Fehler, Kassenbuch, Person, euro, kontostaende, kontrolle
 
 KATEGORIEN = ["Hausprojekt", "Hühner"]
 MICRA = Fahrzeug("Micra", "Auto (Micra)", km_start=1000)

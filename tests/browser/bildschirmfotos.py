@@ -2,8 +2,10 @@
 Macht Bildschirmfotos aller Seiten mit realistischen Testdaten (17 Personen, 9 Kategorien, 2 Autos).
 Zum Prüfen der Übersichtlichkeit – kein automatischer Test.
 
-Aufruf:  F:\\Python314\\python.exe tests\\browser\\bildschirmfotos.py
-Ergebnis: tests\\browser\\bilder\\*.png  (Testdatenbank liegt daneben, die echten Daten bleiben unberührt)
+Aufruf:   python tests\\browser\\bildschirmfotos.py
+Ergebnis: ..\\Claude\\bildschirmfotos\\*.png  (neben dem Projektordner, also nicht in git; die Testdatenbank fotos.db liegt daneben,
+          die echten Daten bleiben unberührt). Der Ordner wird bei jedem Aufruf GANZ GELEERT und neu
+          gefüllt – Bilder von Seiten, die nicht mehr in der Liste stehen, verschwinden also.
 """
 
 import os
@@ -14,7 +16,8 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", r"F:\playwright-browser")
+if os.path.isdir(r"F:\playwright-browser"):            # Browser-Ablage auf dem Entwicklungsrechner
+    os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", r"F:\playwright-browser")
 
 from playwright.sync_api import sync_playwright  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402
@@ -26,7 +29,7 @@ from fractions import Fraction  # noqa: E402
 
 from wg_kasse.logik import AusSpendentopf, Ausgabe, Einnahme, Spende, Teil, Zahlung, euro  # noqa: E402
 
-ORDNER = Path(__file__).parent / "bilder"
+ORDNER = Path(__file__).resolve().parents[3] / "Claude" / "bildschirmfotos"   # Hilfsordner NEBEN dem Projekt
 NAMEN = ["Daniel", "Linette", "Sarah", "Timo", "Jonas", "Mira", "Paul", "Lena", "Felix", "Hanna",
          "Tom", "Greta", "Ole", "Nina", "Ben", "Clara", "Max"]
 KATEGORIEN = ["Grundversorgung", "Vegan", "Hausprojekt", "Garten", "Hühner", "Katzen", "Internet",

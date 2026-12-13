@@ -12,11 +12,13 @@ import pytest
 from openpyxl import load_workbook
 from PIL import Image
 
+from wg_kasse.anzeige import anteil_text, prozent_text
 from wg_kasse import bericht, dokumente
 from wg_kasse import datenbank as dbm
 from wg_kasse.app import create_app
 from wg_kasse.auto import Fahrt, Fahrzeug, Tankung
 from wg_kasse.logik import SPENDENTOPF, Anteil, Ausgabe, Kassenbuch, Person, Zahlung, euro
+from wg_kasse.monate import monat_lang
 
 
 # ----------------------------------------------------------------------------- Rechnung: Prozent der Anteile
@@ -29,11 +31,11 @@ def zehn_personen(werte: dict[str, int] | None = None) -> Kassenbuch:
 
 
 def test_zehn_mal_hundert_ist_je_zehn_prozent():
-    """Daniels Beispiel: 10 Leute mit je 100 Anteilen → je 10 %."""
+    """Beispiel: 10 Leute mit je 100 Anteilen → je 10 %."""
     personen, tabelle = bericht.anteile_uebersicht(zehn_personen(), "2027-01", ["Einkauf"])
     assert len(personen) == 10
     assert all(tabelle["Einkauf"][n] == (100, 10) for n in personen)
-    assert bericht.prozent_text(tabelle["Einkauf"]["P1"][1]) == "10,0 %"
+    assert prozent_text(tabelle["Einkauf"]["P1"][1]) == "10,0 %"
 
 
 def test_ungleiche_anteile_prozent_exakt():
@@ -42,8 +44,8 @@ def test_ungleiche_anteile_prozent_exakt():
     assert tabelle["Einkauf"]["P1"] == (50, Fraction(5000, 950))
     assert tabelle["Einkauf"]["P2"] == (100, Fraction(10000, 950))
     assert sum(p for _, p in tabelle["Einkauf"].values()) == 100           # zusammen genau 100 %
-    assert bericht.prozent_text(tabelle["Einkauf"]["P1"][1]) == "5,3 %"
-    assert bericht.prozent_text(tabelle["Einkauf"]["P2"][1]) == "10,5 %"
+    assert prozent_text(tabelle["Einkauf"]["P1"][1]) == "5,3 %"
+    assert prozent_text(tabelle["Einkauf"]["P2"][1]) == "10,5 %"
 
 
 def test_anteil_null_und_kategorie_ohne_anteile():
@@ -72,7 +74,7 @@ def test_kontostaende_bild_zeilen():
 
 
 def test_monat_lang():
-    assert bericht.monat_lang("2027-03") == "März 2027"
+    assert monat_lang("2027-03") == "März 2027"
 
 
 # ----------------------------------------------------------------------------- Bilder und PDFs entstehen wirklich
@@ -193,7 +195,7 @@ def test_autoabrechnung_pdf(c):
 
 
 def test_menue_zum_teilen_und_pdf_knoepfe(c):
-    s = c.get("/monat").get_data(as_text=True)                       # seit v2.2 unter „Berichte“
+    s = c.get("/monat").get_data(as_text=True)                       # unter „Berichte“
     unter = s.split('<nav class="unter">')[1].split("</nav>")[0]
     assert "Zum Teilen" in unter and "Monatsberichte" in unter
     assert '<nav class="unter">' not in c.get("/").get_data(as_text=True)   # „Aktueller Monat“: ohne Unterleiste
@@ -223,7 +225,7 @@ MONATE = ["2027-01", "2027-02"]
 
 
 def test_pro_anteil_einzug_ist_keine_preissteigerung():
-    """Daniels Beispiel: absolut 300 → 330 € (+10 %), pro voller Anteil 30 → 30 € (±0 %)."""
+    """Beispiel: absolut 300 → 330 € (+10 %), pro voller Anteil 30 → 30 € (±0 %)."""
     tabelle = bericht.kosten_pro_anteil(grundversorgung(neu_anteil=100), MONATE)
     g = tabelle["Grundversorgung"]
     assert g["koepfe"] == {"2027-01": 10, "2027-02": 11}
@@ -281,7 +283,7 @@ def test_alle_100_einer_mit_50():
     assert w["anteil"] == 95 and w["wenn_alle"] == 30
     assert w["tatsaechlich"] == Fraction(300) / Fraction(19, 2)
     assert w["mehr"] == Fraction(30, 19) and w["prozent"] == Fraction(100, 19)
-    assert bericht.anteil_text(w["anteil"]) == "95" and bericht.prozent_text(w["prozent"]) == "5,3 %"
+    assert anteil_text(w["anteil"]) == "95" and prozent_text(w["prozent"]) == "5,3 %"
 
 
 def test_alle_100_alle_hundert_keine_mehrkosten_und_ohne_eintrag_zaehlt_null():

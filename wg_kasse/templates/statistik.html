@@ -7,13 +7,13 @@
 
 <h2>Ausgaben je Kategorie</h2>
 <p class="hinweis">Verglichen wird der zuletzt abgeschlossene Monat <b>{{ bezug }}</b> mit dem Vormonat und dem
-   Durchschnitt der 6 Monate davor. <span style="background:#fff3cd">Gelb</span> = mehr als 25 % über dem Durchschnitt.
+   Durchschnitt der 6 Monate davor. <span class="auffaellig">Gelb</span> = mehr als 25 % über dem Durchschnitt.
    Stornierte Ausgaben zählen nicht mit.</p>
 <table>
   <thead><tr><th>Kategorie</th>{{ monatskopf() }}<th class="zahl">Ø 6 Monate</th><th class="zahl">zum Vormonat</th></tr></thead>
   <tbody>
   {% for z in zeilen + [gesamt] %}
-    <tr{% if z.auffaellig %} style="background:#fff3cd"{% endif %}>
+    <tr{% if z.auffaellig %} class="auffaellig"{% endif %}>
       <td>{% if z.name == "Gesamt" %}<b>Gesamt</b>{% else %}{{ z.name }}{% endif %}</td>
       {% for w in z.werte %}<td class="zahl">{{ w|euro if w else "" }}</td>{% endfor %}
       <td class="zahl">{{ z.schnitt|euro if z.schnitt else "" }}</td>
@@ -32,7 +32,7 @@
   <thead><tr><th>Kategorie</th>{{ monatskopf() }}<th class="zahl">Ø 6 Monate</th><th class="zahl">zum Vormonat</th></tr></thead>
   <tbody>
   {% for z in pro_anteil %}
-    <tr{% if z.auffaellig %} style="background:#fff3cd"{% endif %}>
+    <tr{% if z.auffaellig %} class="auffaellig"{% endif %}>
       <td>{% if z.name == "Gesamt" %}<b>Gesamt</b>{% else %}{{ z.name }}{% endif %}</td>
       {% for w in z.werte %}{% set k = z.koepfe[loop.index0] %}
         <td class="zahl">{{ "–" if w is none else w|euro }}{% if k %}<br><span class="hinweis">÷ {{ k|zahl }}</span>{% endif %}</td>

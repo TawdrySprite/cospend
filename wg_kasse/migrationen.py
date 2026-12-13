@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Callable
 
 from wg_kasse.logik import OHNE_KATEGORIE, Fehler
+from wg_kasse.sicherung import sicherung_erstellen
 
 
 # =============================================================================
@@ -267,18 +268,18 @@ def _m3_ohne_kategorie(db):
 
 
 def _m4_fahrtenbuch_haken(db):
-    # v1.1: Haken „im Fahrtenbuch auswählbar“ – bestehende Kategorien bleiben auswählbar
+    # Haken „im Fahrtenbuch auswählbar“ – bestehende Kategorien bleiben auswählbar
     spalte_hinzufuegen(db, "kategorien", "fahrtenbuch", "INTEGER NOT NULL DEFAULT 1")
 
 
 def _m5_ausgaben_datum(db):
-    # v2.1: Spendenausgaben, die einer Person erstattet werden, brauchen den Tag (Pflicht in der Maske).
+    # Spendenausgaben, die einer Person erstattet werden, brauchen den Tag (Pflicht in der Maske).
     # Normale Ausgaben haben weiter nur den Monat -> NULL.
     spalte_hinzufuegen(db, "ausgaben", "datum", "TEXT")
 
 
 def _m6_kein_unterkonto(db):
-    # v2.3: Es gibt nur ein Revolut-Konto, der Spendentopf ist nur eine Zahl. Was nur fürs frühere
+    # Es gibt nur ein Revolut-Konto, der Spendentopf ist nur eine Zahl. Was nur fürs frühere
     # Spenden-Unterkonto da war, fällt weg: Überträge, deren Haken, der Startbestand des Unterkontos und die
     # Spalte kontobuch_haken.konto (eine Zeile ist schon durch tabelle + nr eindeutig).
     db.execute("DROP TABLE IF EXISTS uebertraege")
@@ -316,11 +317,6 @@ MIGRATIONEN = [
 # Ausführen
 # =============================================================================
 
-def aktuelle_version() -> int:
-    """Die höchste Schema-Nummer, die dieses Programm kennt."""
-    return MIGRATIONEN[-1].nummer
-
-
 def ausgefuehrt(db) -> set[int]:
     if not tabelle_gibt_es(db, "schema_version"):
         return set()
@@ -329,19 +325,6 @@ def ausgefuehrt(db) -> set[int]:
 
 def _hat_daten(db) -> bool:
     return tabelle_gibt_es(db, "einstellungen") and db.execute("SELECT COUNT(*) FROM einstellungen").fetchone()[0] > 0
-
-
-def sichern(db, pfad: str, anlass: str = "vor-programm-update") -> str:
-    """Sicherungskopie neben die Datenbank (Ordner 'sicherungen'), mit Datum und Uhrzeit im Namen."""
-    ordner = Path(pfad).parent / "sicherungen"
-    ordner.mkdir(parents=True, exist_ok=True)
-    ziel_pfad = ordner / f"wg_kasse_{datetime.now():%Y-%m-%d_%H%M%S}_{anlass}.db"
-    ziel = sqlite3.connect(ziel_pfad)
-    try:
-        db.backup(ziel)
-    finally:
-        ziel.close()
-    return str(ziel_pfad)
 
 
 def aktualisieren(db, pfad: str, migrationen: list[Migration] | None = None) -> list[int]:
@@ -356,7 +339,7 @@ def aktualisieren(db, pfad: str, migrationen: list[Migration] | None = None) -> 
     if not fehlend:
         return []
     if pfad != ":memory:" and _hat_daten(db):
-        sichern(db, pfad)                              # Sicherung = genau der alte Stand
+        sicherung_erstellen(db, Path(pfad).parent / "sicherungen", "vor-programm-update")   # = genau der alte Stand
     db.commit()
     for m in fehlend:
         # Ganz oder gar nicht: Python startet eine Transaktion nicht von selbst vor CREATE/ALTER,

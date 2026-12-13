@@ -5,7 +5,6 @@ Zwei Transportwege, gleiche Anfragen:
   - InProzess: API und Oberfläche laufen im selben Programm (start.bat, Tests). Die Anfrage wird
     direkt an die API-Anwendung übergeben (WSGI) – wie über HTTP, nur ohne Netzwerk.
   - Http:      API läuft woanders (Docker: eigener Container). Echte HTTP-Anfragen.
-Beide schicken die Anmeldung (Basic Auth) der Oberfläche an die API mit.
 
 Antworten werden mit vertrag.aus_json in DTOs verwandelt. Meldet die API einen Fehler (4xx),
 gibt es ApiFehler mit dem FehlerDTO darin (Text, Zeilen, Felder).
@@ -17,10 +16,9 @@ import urllib.parse
 import urllib.request
 from email.message import Message
 
-from wg_kasse.anmeldung import Zugang
-from wg_kasse.vertrag import ErledigtDTO, FehlerDTO, aus_json, nach_json
+from wg_kasse.vertrag import API_VERSION, ErledigtDTO, FehlerDTO, aus_json, nach_json
 
-PRAEFIX = "/api/v1"
+PRAEFIX = f"/api/{API_VERSION}"
 
 
 class ApiFehler(Exception):
@@ -90,27 +88,24 @@ class ApiClient:
         return status, kopf, inhalt
 
 
-def in_prozess(api_app, zugang: Zugang | None):
+def in_prozess(api_app):
     """Transport: die API-Anwendung direkt aufrufen (gleicher Prozess)."""
     from werkzeug.test import Client
     client = Client(api_app)
-    kopf_anmeldung = {"Authorization": zugang.kopfzeile()} if zugang else {}
 
     def senden(methode, ziel, koerper):
         antwort = client.open(ziel, method=methode, data=koerper,
-                              headers={**kopf_anmeldung, **({"Content-Type": "application/json"} if koerper else {})})
+                              headers={"Content-Type": "application/json"} if koerper else {})
         return antwort.status_code, antwort.headers, antwort.get_data()
     return senden
 
 
-def http(basis_url: str, zugang: Zugang | None, zeitlimit: float = 60):
+def http(basis_url: str, zeitlimit: float = 60):
     """Transport: echte HTTP-Anfragen an basis_url (z. B. http://api:8000 im Docker-Netz)."""
     basis = basis_url.rstrip("/")
 
     def senden(methode, ziel, koerper):
         anfrage = urllib.request.Request(basis + ziel, data=koerper, method=methode)
-        if zugang:
-            anfrage.add_header("Authorization", zugang.kopfzeile())
         if koerper is not None:
             anfrage.add_header("Content-Type", "application/json")
         try:

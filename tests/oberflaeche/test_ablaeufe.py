@@ -1,5 +1,5 @@
 """
-Tests für die Oberfläche: ein Test-Browser (Flask test_client) füllt die Seiten aus.
+Typische Abläufe über die Oberfläche: ein Test-Browser (Flask test_client) füllt die Seiten aus.
 """
 
 from fractions import Fraction
@@ -39,11 +39,10 @@ def test_tag_eingeben():
 
 
 def test_ohne_startwerte_zu_den_personen(client):
-    """Seit v2.2 gibt es keine Einrichtung mehr: ohne Startmonat landet man unter Personen bei den Startwerten."""
+    """Es gibt keine eigene Einrichtung: ohne Startmonat landet man unter Personen bei den Startwerten."""
     assert "/personen" in client.get("/").headers["Location"]
     seite = client.get("/personen").get_data(as_text=True)
     assert "Zuerst: Startwerte" in seite and 'id="personen"' not in seite      # noch keine Personentabelle
-    assert "/personen" in client.get("/einrichtung").headers["Location"]       # alte Adresse leitet weiter
 
 
 def test_einrichtung_und_anteile(client):
@@ -193,7 +192,7 @@ def test_personen_auszug_und_endabrechnung(client):
 
 
 def test_ausgaben_sind_nur_ausgaben(client):
-    """Ausgaben-Maske (v2.1): nur Personen, Kategorie Pflicht – Spenden gehören in eigene Masken."""
+    """Ausgaben-Maske: nur Personen, Kategorie Pflicht – Spenden gehören in eigene Masken."""
     einrichten(client)
     antwort = client.post("/eintragen/ausgaben", data={
         "monat": "2027-01", "wer": ["Anna"], "kategorie": ["Einkauf"], "betrag": ["30"], "kommentar": ["Markt"]},
@@ -201,15 +200,15 @@ def test_ausgaben_sind_nur_ausgaben(client):
     assert "1 Ausgaben gespeichert" in antwort
     assert kontostaende(dbm.laden(dbm.oeffnen(client.db_pfad)))["Anna"] == 50 + 30 - 10   # Anteil 10 (1:1:1)
     seite = client.post("/eintragen/ausgaben", data={
-        "monat": "2027-01", "wer": ["Anna", "Spendenkonto (direkt)"], "kategorie": ["", "Einkauf"],
+        "monat": "2027-01", "wer": ["Anna", "direkt vom Revolut-Konto"], "kategorie": ["", "Einkauf"],
         "betrag": ["5", "5"], "kommentar": ["", ""]}).get_data(as_text=True)
     assert "Bitte &#39;Kategorie&#39; ausfüllen" in seite and "gehört unter Spendenausgaben" in seite
-    assert "Spendenkonto (direkt)</option>" not in client.get("/eintragen/ausgaben").get_data(as_text=True)
+    assert "direkt vom Revolut-Konto</option>" not in client.get("/eintragen/ausgaben").get_data(as_text=True)
     assert len(dbm.laden(dbm.oeffnen(client.db_pfad)).ausgaben) == 1
 
 
 def test_negative_ausgabe_pfand(client):
-    """Pfand zurück (v2.1): Anna bekommt 6 € Pfand für WG-Flaschen → Anna −6, jeder mit Anteil Einkauf +2."""
+    """Pfand zurück: Anna bekommt 6 € Pfand für WG-Flaschen → Anna −6, jeder mit Anteil Einkauf +2."""
     einrichten(client)
     vorher = kontostaende(dbm.laden(dbm.oeffnen(client.db_pfad)))
     antwort = client.post("/eintragen/ausgaben", data={
@@ -242,10 +241,10 @@ def test_kategorie_mit_summe_null_oder_minus_stoert_keine_berichte(client):
 
 
 def test_spendenausgaben_erstattet_und_direkt_mit_tag(client):
-    """Spendenausgaben (v2.1): Person -> erstattet aus dem Spendentopf · Spendenkonto (direkt). Tag immer Pflicht."""
+    """Spendenausgaben: Person -> erstattet aus dem Spendentopf · direkt vom Revolut-Konto. Tag immer Pflicht."""
     einrichten(client)                                 # Spendentopf startet mit 100
     antwort = client.post("/eintragen/spendenausgaben", data={
-        "monat": "2027-01", "datum": ["4", "7"], "wer": ["Ben", "Spendenkonto (direkt)"],
+        "monat": "2027-01", "datum": ["4", "7"], "wer": ["Ben", "direkt vom Revolut-Konto"],
         "kategorie": ["", "Hausprojekt"], "betrag": ["12", "20"],
         "kommentar": ["Blumen fürs Fest", "Überweisung Tafel"]}, follow_redirects=True).get_data(as_text=True)
     assert "2 Spendenausgaben gespeichert" in antwort
@@ -270,10 +269,9 @@ def test_spendenausgaben_erstattet_und_direkt_mit_tag(client):
 
 
 def test_monatsbericht_markiert_spendenausgaben(client):
-    """v2.2.1: Auf der Monatsbericht-Seite stehen normale Ausgaben und Spendenausgaben (Person hat ausgelegt,
+    """Auf der Monatsbericht-Seite stehen normale Ausgaben und Spendenausgaben (Person hat ausgelegt,
     Spendentopf erstattet) in derselben Liste. Die Spalte „Wer trägt die Kosten“ und die gelbe Zeile zeigen,
-    welche welche ist – vorher sahen beide gleich aus (Daniel hielt eine Spendenausgabe für eine nicht
-    gelöschte normale Ausgabe)."""
+    welche welche ist – sonst hält man eine Spendenausgabe leicht für eine doppelte normale Ausgabe."""
     einrichten(client)
     client.post("/eintragen/ausgaben", data={"monat": "2027-01", "wer": ["Anna"], "kategorie": ["Einkauf"],
                                              "betrag": ["-50"], "kommentar": ["Pfand"]})
@@ -309,7 +307,7 @@ def test_aufteilung_text_fuer_autokosten():
 
 
 def test_geldeingaenge_ohne_art_auswahl_und_ohne_spenden(client):
-    """Geldeingänge (v2.1): Person -> Zahlung, GmbH/Verein -> Einnahme nach Kategorie. Spenden haben eine eigene Maske."""
+    """Geldeingänge: Person -> Zahlung, GmbH/Verein -> Einnahme nach Kategorie. Spenden haben eine eigene Maske."""
     einrichten(client)
     antwort = client.post("/eintragen/geldeingaenge", data={
         "monat": "2027-01", "datum": ["3", "4", "6"], "von": ["ben", "GmbH", "Verein"],

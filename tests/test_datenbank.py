@@ -1,5 +1,5 @@
 """
-Beispiele für datenbank.py.
+Beispiele für den Datenzugriff (datenbank/).
 
 'tmp_path' ist ein leerer Ordner, den pytest für jeden Test neu anlegt und danach wegräumt.
 So arbeitet jeder Test mit einer frischen, eigenen Datenbank-Datei.

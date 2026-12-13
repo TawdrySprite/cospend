@@ -1,5 +1,5 @@
 """B01 – Grundlagen: Kasse von null über die Oberfläche einrichten, Menü, alle Seiten öffnen ohne Fehler.
-Seit v2.2 gibt es keine Einrichtung mehr: Startwerte + Personen unter Personen, Kategorien unter Anteile,
+Es gibt keine eigene Einrichtung: Startwerte + Personen unter Personen, Kategorien unter Anteile,
 Fahrzeuge unter Auto („+ Neues Fahrzeug“), Datensicherung unter Backup."""
 
 from tests.browser.hilfen import abfrage, buch, grunddaten
