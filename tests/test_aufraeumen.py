@@ -101,9 +101,8 @@ def test_nach_dem_abschluss_ohne_startsaldo(c):
 def test_startwerte_und_startbestand_unter_personen(c):
     seite(c.post("/personen", data={"aktion": "start", "startmonat": "2027-01", "spendentopf": "120"}))
     assert dbm.einstellung(db(c), "spendentopf_start") == str(euro("120"))
-    seite(c.post("/personen", data={"aktion": "unterkonto_start", "betrag": "70"}))
-    assert dbm.unterkonto_start(db(c)) == euro("70")
-    assert "Hauptkonto zum Start = 79,50 €" in seite(c.get("/personen"))  # 50 − 20,50 + 120 − 70
+    s = seite(c.get("/personen"))
+    assert "149,50 €" in s and "Unterkonto" not in s                       # 50 − 20,50 + 120; nur ein Konto
 
 
 # ----------------------------------------------------------------------------- Kategorien unter Anteile

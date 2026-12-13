@@ -127,15 +127,7 @@
 {# ---------------------------------------------------------------- Kontrolle Startbestand (bis v2.1 Einrichtung) #}
 <details class="aktion" id="startbestand"><summary>Kontrolle Startbestand…</summary>
 <p>Summe aller Startsalden + Spendentopf = <b>{{ start_summe|euro }}</b>.
-   Das muss dem Revolut-Stand (Hauptkonto + Spenden-Unterkonto) zum Start entsprechen.</p>
-<form method="post" class="leiste">
-  <input type="hidden" name="aktion" value="unterkonto_start">
-  <label>Davon lag zum Start auf dem <b>Spenden-Unterkonto</b>
-    <input name="betrag" value="{{ unterkonto_start|euro }}" style="width:9em;text-align:right"></label>
-  <button>Speichern</button>
-  <span class="hinweis">Hauptkonto zum Start = {{ (start_summe - unterkonto_start)|euro }}. Nur für das Kontobuch
-    (Vergleich mit den beiden Revolut-Auszügen) – an den Kontoständen ändert das nichts.</span>
-</form>
+   Das muss dem Revolut-Kontostand zum Start entsprechen.</p>
 </details>
 {% endif %}
 {% endblock %}

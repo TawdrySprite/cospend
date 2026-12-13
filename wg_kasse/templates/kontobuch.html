@@ -2,17 +2,20 @@
 {% block titel %}Kontobuch{% endblock %}
 {% block inhalt %}
 <h1>Kontobuch (Revolut)</h1>
-<p class="hinweis">Die Bewegungen auf den Revolut-Konten, wie im Kontoauszug. Zum Vergleichen jede Zeile abhaken, die mit
-   dem Auszug übereinstimmt. Ändert sich später Datum oder Betrag einer Zeile, ist ihr Haken wieder weg.</p>
+<p class="hinweis">Die Bewegungen auf dem Revolut-Konto, wie im Kontoauszug – die neueste oben. Zum Vergleichen jede Zeile
+   abhaken, die mit dem Auszug übereinstimmt. Ändert sich später Datum oder Betrag einer Zeile, ist ihr Haken wieder weg.</p>
 
-<div class="reiter">
-  {% for k, titel in konten.items() %}
-    {% if k == konto %}<b>{{ titel }}</b>{% else %}<a href="{{ url_for('kontobuch', konto=k, monat=monat) }}">{{ titel }}</a>{% endif %}
-  {% endfor %}
-</div>
+{# Soll-Kontostand: stimmt diese Summe mit Revolut, muss man die Zeilen nicht einzeln prüfen.
+   Der Spendentopf ist kein eigenes Konto, nur der Teil des Kontostands, der Spendengeld ist. #}
+<table id="soll-stand" class="soll-stand">
+  <thead><tr><th>Soll-Kontostand jetzt</th><th class="zahl">Revolut-Konto</th>
+    <th class="zahl">davon Spendentopf</th><th class="zahl">davon übrige Kasse</th></tr></thead>
+  <tbody><tr><td class="hinweis">so viel muss gerade auf Revolut liegen</td>
+    <td class="zahl gewaehlt">{{ stand|euro }}</td><td class="zahl">{{ spendentopf|euro }}</td>
+    <td class="zahl">{{ (stand - spendentopf)|euro }}</td></tr></tbody>
+</table>
 
 <form method="get" class="leiste">
-  <input type="hidden" name="konto" value="{{ konto }}">
   <label>Monat <select name="monat" onchange="this.form.submit()">
     <option value=""{% if not monat %} selected{% endif %}>alle Monate</option>
     {% for m in monate|reverse %}<option{% if m == monat %} selected{% endif %}>{{ m }}</option>{% endfor %}
@@ -22,59 +25,25 @@
   <label><input type="checkbox" id="nuroffene"> nur offene zeigen</label>
 </form>
 
-{% if konto == "spenden" %}
-  {% set diff = soll - ist %}
-  <div class="meldung {{ 'ok' if diff|abs < 0.005 else 'fehler' }}" id="unterkonto">
-    Spenden-Unterkonto: laut Spendentopf müssten <b>{{ soll|euro }}</b> darauf liegen, laut Kontobuch sind es
-    <b>{{ ist|euro }}</b>.
-    {% if diff >= 0.005 %} → Noch <b>{{ diff|euro }}</b> vom Hauptkonto aufs Spenden-Unterkonto übertragen.
-    {% elif diff <= -0.005 %} → Noch <b>{{ (-diff)|euro }}</b> vom Spenden-Unterkonto zurück aufs Hauptkonto übertragen
-      (z. B. weil eine Spendenausgabe von einer Person ausgelegt wurde).
-    {% else %} Passt.{% endif %}
-  </div>
-{% endif %}
-
 <table id="kontobuch">
-  <thead><tr><th title="stimmt mit dem Revolut-Auszug überein">✓</th><th>Datum</th>{% if konto == "beide" %}<th>Konto</th>{% endif %}
-    <th>Wer</th><th>Art</th><th>Text</th><th class="zahl">Betrag</th><th class="zahl">Saldo danach</th><th></th></tr></thead>
+  <thead><tr><th title="stimmt mit dem Revolut-Auszug überein">✓</th><th>Datum</th>
+    <th>Wer</th><th>Art</th><th>Text</th><th class="zahl">Betrag</th><th class="zahl">Saldo danach</th></tr></thead>
   <tbody>
-    <tr><td></td><td></td>{% if konto == "beide" %}<td></td>{% endif %}
-      <td colspan="4"><i>{% if monat and monat > startmonat %}Saldo Ende Vormonat{% else %}Startbestand {{ startmonat }}{% endif %}</i></td>
-      <td class="zahl">{{ start|euro }}</td><td></td></tr>
-    {% for z in zeilen %}
+    {% for z in zeilen|reverse %}{# wie in Revolut: neueste Buchung oben #}
     <tr class="{{ 'abgehakt' if z.abgehakt else 'offen' }}">
-      <td><input type="checkbox" class="haken" data-konto="{{ z.konto }}" data-tabelle="{{ z.tabelle }}" data-nr="{{ z.nr }}"
+      <td><input type="checkbox" class="haken" data-tabelle="{{ z.tabelle }}" data-nr="{{ z.nr }}"
                  {% if z.abgehakt %}checked{% endif %}></td>
-      <td>{{ z.datum|datum }}</td>{% if konto == "beide" %}<td>{{ konten[z.konto] }}</td>{% endif %}
-      <td>{{ z.wer }}</td><td>{{ z.art }}</td><td>{{ z.text }}</td>
+      <td>{{ z.datum|datum }}</td><td>{{ z.wer }}</td><td>{{ z.art }}</td><td>{{ z.text }}</td>
       <td class="zahl">{{ z.betrag|pm }}</td><td class="zahl">{{ z.saldo|euro }}</td>
-      <td>{% if z.tabelle == "uebertraege" and offen %}
-        <form method="post" action="{{ url_for('uebertrag_loeschen', nr=z.nr) }}" class="inline"
-              onsubmit="return confirm('Diesen Übertrag löschen?')">
-          <input type="hidden" name="zurueck" value="{{ request.full_path }}"><button class="klein">Löschen</button></form>
-      {% endif %}</td>
     </tr>
     {% else %}
-    <tr><td colspan="9" class="hinweis">Keine Bewegungen{% if monat %} in {{ monat }}{% endif %}.</td></tr>
+    <tr><td colspan="7" class="hinweis">Keine Bewegungen{% if monat %} in {{ monat }}{% endif %}.</td></tr>
     {% endfor %}
+    <tr><td></td><td></td>
+      <td colspan="4"><i>{% if monat and monat > startmonat %}Saldo Ende Vormonat{% else %}Startbestand {{ startmonat }}{% endif %}</i></td>
+      <td class="zahl">{{ start|euro }}</td></tr>
   </tbody>
 </table>
-
-{% if konto != "beide" %}
-<h2>Übertrag zwischen den Konten eintragen</h2>
-<form method="post" action="{{ url_for('uebertrag') }}" class="leiste">
-  <input type="hidden" name="zurueck" value="{{ request.full_path }}">
-  <label>Datum <input type="date" name="datum" required></label>
-  <label>Betrag <input name="betrag" inputmode="decimal" required style="width:8em;text-align:right"></label>
-  <select name="richtung">
-    <option value="hin">Hauptkonto → Spenden-Unterkonto</option>
-    <option value="zurueck">Spenden-Unterkonto → Hauptkonto</option>
-  </select>
-  <label>Notiz <input name="notiz" placeholder="z. B. Spenden Januar"></label>
-  <button class="haupt">Übertrag eintragen</button>
-  <span class="hinweis">Ändert an keinem Kontostand etwas – nur damit beide Revolut-Auszüge Zeile für Zeile passen.</span>
-</form>
-{% endif %}
 {% endblock %}
 
 {% block skript %}
@@ -93,7 +62,7 @@ function zaehlen() {
 }
 document.querySelectorAll("#kontobuch input.haken").forEach(h => h.addEventListener("change", async () => {
   const daten = new FormData();
-  daten.append("konto", h.dataset.konto); daten.append("tabelle", h.dataset.tabelle);
+  daten.append("tabelle", h.dataset.tabelle);
   daten.append("nr", h.dataset.nr); daten.append("an", h.checked ? "1" : "0");
   const antwort = await fetch("{{ url_for('kontobuch_haken') }}", {method: "POST", body: daten});
   if (!antwort.ok) { h.checked = !h.checked; alert((await antwort.json()).fehler || "Nicht gespeichert."); }

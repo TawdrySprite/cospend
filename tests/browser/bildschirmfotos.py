@@ -61,11 +61,10 @@ def testdaten(pfad):
                                                for k in range(5)])
             dbm.tankung_eintragen(db, fz, Tankung(date(j, m, 1), euro("55,40"), NAMEN[m]))
         if monat == "2027-01":
-            dbm.uebertrag_eintragen(db, date(2027, 1, 20), euro("25"), "Spenden Januar")
             dbm.fixkosten_eintragen(db, "Micra", Fixkosten("Versicherung", euro("380"), "Sarah", "2027-01", "2027-12"))
             dbm.monat_abschliessen(db, monat)
-    for z in dbm.kontobuch(db, "haupt", "2027-02")[1][:6]:              # ein Teil schon abgehakt
-        dbm.haken_setzen(db, z["konto"], z["tabelle"], z["nr"], True)
+    for z in dbm.kontobuch(db, "2027-02")[1][:6]:              # ein Teil schon abgehakt
+        dbm.haken_setzen(db, z["tabelle"], z["nr"], True)
     db.close()
 
 
@@ -82,7 +81,7 @@ def main():
     seiten = [("01_uebersicht", "/"), ("02_ausgaben", "/eintragen/ausgaben"), ("03_geldeingaenge", "/eintragen/geldeingaenge"),
               ("04_anteile", "/anteile"), ("05_personen", "/personen"), ("06_auto", "/auto"),
               ("07_auto_vorschau", "/auto?von=2027-01&bis=2027-03"),
-              ("12b_kontobuch_unterkonto", "/kontobuch?konto=spenden&monat="), ("08_micra", "/auto/Micra"),
+              ("12b_kontobuch_alle_monate", "/kontobuch?monat="), ("08_micra", "/auto/Micra"),
               ("09_micra_abrechnung", "/auto/Micra?teil=abrechnung"), ("10_monate", "/monat?m=2027-01"),
               ("11_statistik", "/statistik"), ("12_kontobuch", "/kontobuch"), ("13_protokoll", "/protokoll"),
               ("14_backup", "/backup"), ("16_zum_teilen", "/teilen?m=2027-01"), ("15_ausgaben_jan_abgeschlossen", "/eintragen/ausgaben?monat=2027-01")]

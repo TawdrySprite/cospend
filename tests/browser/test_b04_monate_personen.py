@@ -242,26 +242,17 @@ def test_kontobuch_abhaken_ohne_neuladen(kasse):
     db = dbm.oeffnen(kasse.db_pfad)
     dbm.stapel_eintragen(db, [Zahlung("Ben", date(2027, 1, 3), euro("63")), Spende(date(2027, 1, 5), euro("20"))])
     kasse.goto(kasse.url_basis + "/kontobuch")
-    assert kasse.inner_text(".reiter b") == "Hauptkonto"
+    assert kasse.locator(".reiter").count() == 0                       # nur ein Konto, keine Reiter
     assert "0 von 2 abgehakt" in kasse.inner_text("#fortschritt")
-    zeilen = kasse.locator("#kontobuch tbody tr:has(input.haken)")
-    zeilen.nth(0).locator("input.haken").check()
+    zeilen = kasse.locator("#kontobuch tbody tr:has(input.haken)")      # neueste oben: Spende (5.1.), dann Ben (3.1.)
+    zeilen.nth(1).locator("input.haken").check()
     kasse.wait_for_function("document.getElementById('anzahl-abgehakt').textContent === '1'")
     assert abfrage(kasse.db_pfad, "SELECT tabelle FROM kontobuch_haken") == [{"tabelle": "zahlungen"}]
     kasse.check("#nuroffene")                                          # abgehakte ausblenden
-    assert not zeilen.nth(0).is_visible() and zeilen.nth(1).is_visible()
+    assert not zeilen.nth(1).is_visible() and zeilen.nth(0).is_visible()
     kasse.reload()                                                     # Haken ist gespeichert
     assert "1 von 2 abgehakt" in kasse.inner_text("#fortschritt")
-    # Spenden-Unterkonto: Übertrag eintragen, danach passt der Abgleich
-    kasse.click(".reiter >> text=Spenden-Unterkonto")
-    assert "Noch 20,00 € vom Hauptkonto aufs Spenden-Unterkonto" in kasse.inner_text("#unterkonto")
-    kasse.fill("input[name=datum]", "2027-01-06")
-    kasse.fill("input[name=betrag]", "20")
-    kasse.click("text=Übertrag eintragen")
-    assert "Übertrag eingetragen" in kasse.inner_text(".meldung.ok")
-    assert "Passt." in kasse.inner_text("#unterkonto")
-    assert kasse.inner_text(".reiter b") == "Spenden-Unterkonto"       # bleibt auf dem Reiter
-
+    assert "Übertrag" not in kasse.inner_text("main")                  # nur ein Konto, keine Überträge
 
 def test_person_umbenennen_im_browser(kasse):
     grunddaten(kasse.db_pfad)

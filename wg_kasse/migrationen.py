@@ -277,6 +277,23 @@ def _m5_ausgaben_datum(db):
     spalte_hinzufuegen(db, "ausgaben", "datum", "TEXT")
 
 
+def _m6_kein_unterkonto(db):
+    # v2.3: Es gibt nur ein Revolut-Konto, der Spendentopf ist nur eine Zahl. Was nur fürs frühere
+    # Spenden-Unterkonto da war, fällt weg: Überträge, deren Haken, der Startbestand des Unterkontos und die
+    # Spalte kontobuch_haken.konto (eine Zeile ist schon durch tabelle + nr eindeutig).
+    db.execute("DROP TABLE IF EXISTS uebertraege")
+    db.execute("DELETE FROM einstellungen WHERE schluessel = 'unterkonto_start'")
+    if "konto" in spalten(db, "kontobuch_haken"):
+        db.execute("DELETE FROM kontobuch_haken WHERE tabelle = 'uebertraege'")
+        tabelle_neu_aufbauen(db, "kontobuch_haken", """CREATE TABLE {tabelle} (
+    tabelle TEXT NOT NULL,
+    nr      INTEGER NOT NULL,
+    datum   TEXT NOT NULL,
+    betrag  TEXT NOT NULL,
+    PRIMARY KEY (tabelle, nr)
+)""", ["tabelle", "nr", "datum", "betrag"])
+
+
 @dataclass(frozen=True)
 class Migration:
     nummer: int
@@ -290,6 +307,8 @@ MIGRATIONEN = [
     Migration(3, "Platzhalter-Kategorie „(ohne Kategorie)“", _m3_ohne_kategorie),
     Migration(4, "kategorien.fahrtenbuch: Haken „im Fahrtenbuch auswählbar“ (v1.1)", _m4_fahrtenbuch_haken),
     Migration(5, "ausgaben.datum: Tag bei Spendenausgaben (v2.1)", _m5_ausgaben_datum),
+    Migration(6, "kein Spenden-Unterkonto mehr: uebertraege, unterkonto_start, kontobuch_haken.konto weg (v2.3)",
+              _m6_kein_unterkonto),
 ]
 
 

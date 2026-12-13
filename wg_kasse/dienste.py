@@ -382,14 +382,13 @@ def uebersicht(db) -> UebersichtDTO:
         letzte_abr = dbm.letzte_autoabrechnung(db, name)
         if quartalsende and (letzte_abr is None or letzte_abr["bis"] < offen):
             auto_faellig.append(name)
-    soll, ist = dbm.unterkonto_abgleich(db)
     return UebersichtDTO(
         personen=personen, letzter=letzter, topf_vorher=vorher[SPENDENTOPF], topf_jetzt=jetzt[SPENDENTOPF],
         revolut=revolut, kontrollfehler=kontrollfehler,
         anzahl={m: len(_gespeicherte(db, m, offen)) for m in MASKEN}, auto_faellig=auto_faellig,
         endabrechnung_moeglich=[p.name for p in buch.personen
                                 if p.ausgezogen and not p.endabgerechnet and p.ausgezogen < offen],
-        offene_haken=dbm.offene_haken(db, offen), unterkonto_diff=soll - ist)
+        offene_haken=dbm.offene_haken(db, offen))
 
 
 def sicherung_erstellen(db, db_pfad: str, anlass: str = "") -> ErledigtDTO:
@@ -545,7 +544,6 @@ def einrichtung(db, db_pfad: str) -> EinrichtungDTO:
         abgeschlossen=dbm.letzter_abschluss(db) is not None, personen=personen, kategorien=kategorien,
         fahrzeuge=[_fahrzeug_dto(z, loeschbar=dbm.fahrzeug_loeschbar(db, z["name"]))
                    for z in db.execute("SELECT * FROM fahrzeuge ORDER BY rowid").fetchall()],
-        unterkonto_start=dbm.unterkonto_start(db),
         start_summe=sum((p.startsaldo for p in personen), Fraction(0)) + spendentopf,
         db_pfad=db_pfad, sicherungsordner=str(ordner),
         sicherungen=[SicherungDTO(s.name, round(s.stat().st_size / 1024)) for s in sicherungen])
@@ -627,11 +625,6 @@ def fahrzeug_aendern(db, name: str, neuer_name: str, km_start: str, halter: str 
 def fahrzeug_loeschen(db, name: str) -> ErledigtDTO:
     dbm.fahrzeug_entfernen(db, name)
     return ErledigtDTO(text=f"Fahrzeug {name} gelöscht.")
-
-
-def unterkonto_start_setzen(db, betrag: str) -> ErledigtDTO:
-    dbm.unterkonto_start_setzen(db, euro(betrag or "0"))
-    return ErledigtDTO(text="Startbestand des Spenden-Unterkontos gespeichert.")
 
 
 # =============================================================================
@@ -1023,47 +1016,29 @@ def statistik(db) -> StatistikDTO:
 
 
 # =============================================================================
-# Kontobuch, Überträge, Protokoll
+# Kontobuch, Protokoll
 # =============================================================================
 
-def kontobuch(db, konto: str, monat: str | None) -> KontobuchDTO:
+def kontobuch(db, monat: str | None) -> KontobuchDTO:
     """monat None = offener Monat, "" = alle Monate."""
     _eingerichtet_pruefen(db)
-    if konto not in ("haupt", "spenden", "beide"):
-        konto = "haupt"
     offen_ab = dbm.offener_monat(db)
     monat = offen_ab if monat is None else monat
     if monat:
         monat_pruefen(monat)
-    start, zeilen = dbm.kontobuch(db, None if konto == "beide" else konto, monat or None)
-    soll, ist = dbm.unterkonto_abgleich(db)
+    start, zeilen = dbm.kontobuch(db, monat or None)
+    anfang, alle = dbm.kontobuch(db)                        # so viel muss jetzt auf Revolut liegen
     return KontobuchDTO(
-        konto=konto, monat=monat, start=start,
-        zeilen=[KontobuchZeileDTO(z["konto"], z["tabelle"], z["nr"], z["datum"].isoformat(), z["wer"], z["art"],
+        monat=monat, start=start,
+        zeilen=[KontobuchZeileDTO(z["tabelle"], z["nr"], z["datum"].isoformat(), z["wer"], z["art"],
                                   z["betrag"], z["text"], z["saldo"], z["abgehakt"]) for z in zeilen],
-        soll=soll, ist=ist, startmonat=dbm.startmonat(db), offen=not monat or monat >= offen_ab)
+        stand=alle[-1]["saldo"] if alle else anfang, spendentopf=kontostaende(dbm.laden(db))[SPENDENTOPF],
+        startmonat=dbm.startmonat(db), offen=not monat or monat >= offen_ab)
 
 
-def haken_setzen(db, konto: str, tabelle: str, nr: int, an: bool) -> ErledigtDTO:
-    dbm.haken_setzen(db, konto, tabelle, nr, an)
+def haken_setzen(db, tabelle: str, nr: int, an: bool) -> ErledigtDTO:
+    dbm.haken_setzen(db, tabelle, nr, an)
     return ErledigtDTO()
-
-
-def uebertrag_eintragen(db, datum: str, betrag: str, richtung: str, notiz: str) -> ErledigtDTO:
-    try:
-        tag = date.fromisoformat((datum or "").strip())
-    except ValueError:
-        raise Fehler("Bitte das Datum des Übertrags (laut Kontoauszug) angeben.") from None
-    wert = euro(pflicht({"betrag": betrag}, "betrag", "Betrag"))
-    if wert <= 0:
-        raise Fehler("Bitte den Betrag ohne Minus eintragen und die Richtung auswählen.")
-    dbm.uebertrag_eintragen(db, tag, (1 if richtung != "zurueck" else -1) * wert, (notiz or "").strip())
-    return ErledigtDTO(text="Übertrag eingetragen.")
-
-
-def uebertrag_loeschen(db, nr: int) -> ErledigtDTO:
-    dbm.uebertrag_loeschen(db, nr)
-    return ErledigtDTO(text="Übertrag gelöscht.")
 
 
 def protokoll(db, aktion: str = "", monat: str = "", suche: str = "", hoechstens: int = 300) -> ProtokollDTO:

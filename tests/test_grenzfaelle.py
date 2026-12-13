@@ -150,7 +150,7 @@ def test_aus_spenden_bezahlt(c):
 
 
 def test_auszahlung_direkt_vom_spendenkonto(c):
-    """„Spendenkonto (direkt)“: Geld verlässt das Spenden-Unterkonto, niemand aus der WG hat ausgelegt."""
+    """„Spendenkonto (direkt)“: Geld verlässt das Revolut-Konto, niemand aus der WG hat ausgelegt."""
     s = spendenausgabe(c, DIREKT, "30", datum="3", kommentar="an Tafel e. V.")
     assert "1 Spendenausgaben gespeichert" in s and "an Tafel e. V." in s
     buch = dbm.laden(db(c))
@@ -382,36 +382,26 @@ def test_umbenennen_falsch(c, neu, meldung):
 
 # ----------------------------------------------------------------------------- Kontobuch / Abhakliste
 
-def test_kontobuch_konten_uebertraege_und_abgleich(c):
-    """Start: 129,50 € gesamt, davon 100 € Spendentopf auf dem Unterkonto. Eine Spende (20 €) landet im
-    Hauptkonto; erst der Übertrag bringt sie aufs Unterkonto."""
+def test_kontobuch_ein_konto_spendentopf_nur_anzeige(c):
+    """Start: 129,50 € auf dem Revolut-Konto, davon 100 € Spendentopf. Es gibt nur ein Konto: eine Spende
+    landet einfach darauf, der Spendentopf ist nur der Teil davon, der Spendengeld ist."""
     spendeneinnahme(c, datum=["5"], betrag=["20"])
-    assert dbm.unterkonto_abgleich(db(c)) == (120, 100)                  # Soll 120, Ist 100
-    s = seite(c.get("/kontobuch?konto=spenden"))
-    assert "Noch <b>20,00 €</b> vom Hauptkonto aufs Spenden-Unterkonto" in s
-    assert "Noch <b>20,00 €</b> aufs Spenden-Unterkonto übertragen" in seite(c.get("/"))
-    s = seite(c.post("/kontobuch/uebertrag", data={"datum": "2027-01-06", "betrag": "20", "richtung": "hin",
-                                                    "notiz": "Spenden Januar"}, follow_redirects=True))
-    assert "Übertrag eingetragen" in s
-    assert dbm.unterkonto_abgleich(db(c)) == (120, 120)
-    haupt = dbm.kontobuch(db(c), "haupt")
-    spenden = dbm.kontobuch(db(c), "spenden")
-    assert haupt[0] == euro("29,50") and [z["betrag"] for z in haupt[1]] == [20, -20]
-    assert spenden[0] == 100 and [z["betrag"] for z in spenden[1]] == [20] and spenden[1][-1]["saldo"] == 120
-    beide = dbm.kontobuch(db(c))                                         # zusammen: Überträge heben sich auf
-    assert [z["art"] for z in beide[1]] == ["Spende"] and beide[1][-1]["saldo"] == euro("149,50")
-    assert kontrolle(dbm.laden(db(c))) == euro("149,50")                 # Kontostände unverändert
-    # zurück und löschen
-    nr = db(c).execute("SELECT id FROM uebertraege").fetchone()[0]
-    seite(c.post(f"/kontobuch/uebertrag/{nr}/loeschen"))
-    assert dbm.unterkonto_abgleich(db(c)) == (120, 100)
+    start, zeilen = dbm.kontobuch(db(c))
+    assert start == euro("129,50") and [(z["art"], z["betrag"]) for z in zeilen] == [("Spende", 20)]
+    assert zeilen[-1]["saldo"] == euro("149,50") == kontrolle(dbm.laden(db(c)))
+    s = seite(c.get("/kontobuch"))
+    soll = s.split('id="soll-stand"')[1].split("</table>")[0]
+    assert "149,50 €" in soll and "120,00 €" in soll and "29,50 €" in soll      # gesamt, Spendentopf, übrige Kasse
+    for weg in ("Unterkonto", "Hauptkonto", "übertragen", "Übertrag"):            # kein zweites Konto mehr
+        assert weg not in s and weg not in seite(c.get("/")), weg
+    assert c.post("/kontobuch/uebertrag", data={"datum": "2027-01-06", "betrag": "5"}).status_code == 404
 
 
 def test_abhakliste_und_haken_verfaellt_bei_aenderung(c):
     geldeingang(c, datum=["3", "4"], von=["Ben", "Anna"], betrag=["63", "10"])
     assert dbm.offene_haken(db(c), "2027-01") == 2
     nr = db(c).execute("SELECT id FROM zahlungen WHERE person = 'Ben'").fetchone()[0]
-    antwort = c.post("/kontobuch/haken", data={"konto": "haupt", "tabelle": "zahlungen", "nr": nr, "an": "1"})
+    antwort = c.post("/kontobuch/haken", data={"tabelle": "zahlungen", "nr": nr, "an": "1"})
     assert antwort.get_json() == {"ok": True}
     assert dbm.offene_haken(db(c), "2027-01") == 1
     assert "<b>1</b> Buchung(en) in 2027-01" in seite(c.get("/"))
@@ -421,11 +411,11 @@ def test_abhakliste_und_haken_verfaellt_bei_aenderung(c):
                                                        "notiz": ""}))
     assert dbm.offene_haken(db(c), "2027-01") == 2
     # Haken wieder entfernen geht auch
-    c.post("/kontobuch/haken", data={"konto": "haupt", "tabelle": "zahlungen", "nr": nr, "an": "1"})
-    c.post("/kontobuch/haken", data={"konto": "haupt", "tabelle": "zahlungen", "nr": nr, "an": "0"})
+    c.post("/kontobuch/haken", data={"tabelle": "zahlungen", "nr": nr, "an": "1"})
+    c.post("/kontobuch/haken", data={"tabelle": "zahlungen", "nr": nr, "an": "0"})
     assert dbm.offene_haken(db(c), "2027-01") == 2
     # unbekannte Zeile
-    antwort = c.post("/kontobuch/haken", data={"konto": "haupt", "tabelle": "zahlungen", "nr": 999, "an": "1"})
+    antwort = c.post("/kontobuch/haken", data={"tabelle": "zahlungen", "nr": 999, "an": "1"})
     assert antwort.status_code == 409
 
 
@@ -433,25 +423,11 @@ def test_kontobuch_monatsfilter_startet_mit_saldo_vormonat(c):
     geldeingang(c, datum=["3"], von=["Ben"], betrag=["63"])
     dbm.monat_abschliessen(db(c), "2027-01")
     geldeingang(c, "2027-02", datum=["3"], von=["Ben"], betrag=["7"])
-    start, zeilen = dbm.kontobuch(db(c), "haupt", "2027-02")
-    assert start == euro("92,50") and [z["betrag"] for z in zeilen] == [7] and zeilen[0]["saldo"] == euro("99,50")
+    start, zeilen = dbm.kontobuch(db(c), "2027-02")
+    assert start == euro("192,50") and [z["betrag"] for z in zeilen] == [7] and zeilen[0]["saldo"] == euro("199,50")
     s = seite(c.get("/kontobuch"))                                       # Standard: offener Monat (2027-02)
+    assert s.index("+7,00 €") < s.index("Saldo Ende Vormonat")          # neueste oben, Startbestand unten
     assert "Saldo Ende Vormonat" in s and "0 von 1 abgehakt" in s.replace("<b id=\"anzahl-abgehakt\">", "").replace("</b>", "")
-
-
-def test_uebertrag_falsch(c):
-    vorher = schnappschuss(c)
-    for daten, meldung in [({"datum": "", "betrag": "5"}, "Datum"), ({"datum": "2027-01-06", "betrag": "-5"}, "ohne Minus"),
-                           ({"datum": "2027-01-06", "betrag": "0"}, "ohne Minus")]:
-        s = seite(c.post("/kontobuch/uebertrag", data={"richtung": "hin", **daten}, follow_redirects=True))
-        assert "Nicht gespeichert" in s and meldung in s
-    dbm.monat_abschliessen(db(c), "2027-01")
-    s = seite(c.post("/kontobuch/uebertrag", data={"datum": "2027-01-06", "betrag": "5", "richtung": "hin"},
-                     follow_redirects=True))
-    assert "abgeschlossen" in s
-    assert db(c).execute("SELECT COUNT(*) FROM uebertraege").fetchone()[0] == 0
-    assert {k: v for k, v in schnappschuss(c).items() if k != "monatsabschluesse"} == \
-           {k: v for k, v in vorher.items() if k != "monatsabschluesse"}
 
 
 def test_fahrzeug_kategorie_nicht_in_den_auswahllisten(mit_micra):

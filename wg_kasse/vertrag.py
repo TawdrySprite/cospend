@@ -23,9 +23,6 @@ from fractions import Fraction
 from wg_kasse.logik import DIREKT_VOM_KONTO, SPENDENTOPF  # noqa: F401  (Namen der besonderen Konten)
 
 API_VERSION = "v1"
-KONTEN = {"haupt": "Hauptkonto", "spenden": "Spenden-Unterkonto"}
-
-
 # =============================================================================
 # Fehler, wie die API sie meldet
 # =============================================================================
@@ -106,7 +103,6 @@ class UebersichtDTO:
     auto_faellig: list[str]
     endabrechnung_moeglich: list[str]
     offene_haken: int
-    unterkonto_diff: Fraction
 
 
 # =============================================================================
@@ -246,7 +242,6 @@ class EinrichtungDTO:
     personen: list[PersonDTO]
     kategorien: list[KategorieDTO]
     fahrzeuge: list[FahrzeugDTO]
-    unterkonto_start: Fraction
     start_summe: Fraction
     db_pfad: str
     sicherungsordner: str
@@ -312,11 +307,6 @@ class GrundDTO:
 @dataclass
 class EndabrechnungDTO:
     auto_trotzdem: bool = False
-
-
-@dataclass
-class BetragDTO:
-    betrag: str
 
 
 # =============================================================================
@@ -456,7 +446,6 @@ class StatistikDTO:
 
 @dataclass
 class KontobuchZeileDTO:
-    konto: str
     tabelle: str
     nr: int
     datum: str
@@ -470,31 +459,20 @@ class KontobuchZeileDTO:
 
 @dataclass
 class KontobuchDTO:
-    konto: str
     monat: str
     start: Fraction
     zeilen: list[KontobuchZeileDTO]
-    soll: Fraction
-    ist: Fraction
+    stand: Fraction                  # Soll-Kontostand auf Revolut jetzt (alle Buchungen)
+    spendentopf: Fraction            # davon Spendengeld – nur eine Zahl, kein eigenes Konto
     startmonat: str
     offen: bool
 
 
 @dataclass
 class HakenDTO:
-    konto: str
     tabelle: str
     nr: int
     an: bool
-
-
-@dataclass
-class UebertragDTO:
-    """richtung: 'hin' (Hauptkonto -> Spenden-Unterkonto) oder 'zurueck'. betrag ohne Minus, als Text."""
-    datum: str
-    betrag: str
-    richtung: str = "hin"
-    notiz: str = ""
 
 
 @dataclass

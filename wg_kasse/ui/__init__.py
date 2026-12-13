@@ -24,12 +24,12 @@ from wg_kasse.ui.masken import (
     ALTE_ARTEN, ARTEN, AUTO_ARTEN, fahrten_spalten, fuer_wen_felder, tabellen_zeilen,
 )
 from wg_kasse.vertrag import (
-    DIREKT_VOM_KONTO, KONTEN, SPENDENTOPF, AendernDTO, AlleVorschauDTO, AnteileDTO, AnteileSetzenDTO, AuswahlDTO,
-    AutoVorschauDTO, BetragDTO, EinrichtungDTO, EndabrechnungDTO, FahrzeugAendernDTO, FahrzeugDetailDTO,
+    DIREKT_VOM_KONTO, SPENDENTOPF, AendernDTO, AlleVorschauDTO, AnteileDTO, AnteileSetzenDTO, AuswahlDTO,
+    AutoVorschauDTO, EinrichtungDTO, EndabrechnungDTO, FahrzeugAendernDTO, FahrzeugDetailDTO,
     FahrzeugEintragDTO,
     FahrzeugUebersichtDTO, GrundDTO, HakenDTO, KategorieAendernDTO, KontobuchDTO, MaskeDTO, MonatDTO,
     MonatsberichtDTO, NeuePersonDTO, NeuesFahrzeugDTO, PersonAendernDTO, PersonenDTO, ProtokollDTO, StartwerteDTO,
-    StatistikDTO, StatusDTO, StornoAnlegenDTO, StornoVorschauDTO, TabellenEingabeDTO, UebersichtDTO, UebertragDTO,
+    StatistikDTO, StatusDTO, StornoAnlegenDTO, StornoVorschauDTO, TabellenEingabeDTO, UebersichtDTO,
     ZeitraumDTO,
 )
 
@@ -122,7 +122,7 @@ def create_ui(api: ApiClient, zugang: Zugang | None = None, geheimnis: str | Non
                                topf_vorher=u.topf_vorher, topf_jetzt=u.topf_jetzt, revolut=u.revolut,
                                kontrollfehler=u.kontrollfehler, anzahl=u.anzahl, arten=ARTEN,
                                auto_faellig=u.auto_faellig, endabrechnung_moeglich=u.endabrechnung_moeglich,
-                               offene_haken=u.offene_haken, unterkonto_diff=u.unterkonto_diff)
+                               offene_haken=u.offene_haken)
 
     @app.post("/abschliessen")
     def abschliessen():
@@ -266,8 +266,6 @@ def create_ui(api: ApiClient, zugang: Zugang | None = None, geheimnis: str | Non
             try:
                 if aktion == "start":
                     meldung(api.put("einrichtung/startwerte", StartwerteDTO(f["startmonat"], f.get("spendentopf") or "0")))
-                elif aktion == "unterkonto_start":
-                    meldung(api.put("einrichtung/unterkonto-start", BetragDTO(f.get("betrag") or "0")))
                 elif aktion == "personen":                    # letzte Tabellenzeile „Hinzufügen“
                     namen, salden = f.getlist("name"), f.getlist("startsaldo")   # salden fehlen, wenn gesperrt
                     meldung(api.post("personen", [NeuePersonDTO(n, salden[i] if i < len(salden) else "")
@@ -301,7 +299,7 @@ def create_ui(api: ApiClient, zugang: Zugang | None = None, geheimnis: str | Non
                                auszugsmonate=p.auszugsmonate, einzugsmonate=p.einzugsmonate,
                                vor_erstem_abschluss=p.vor_erstem_abschluss,
                                startmonat=e.startmonat, spendentopf=e.spendentopf, abgeschlossen=e.abgeschlossen,
-                               start_summe=e.start_summe, unterkonto_start=e.unterkonto_start,
+                               start_summe=e.start_summe,
                                neu_name=request.args.get("neu", ""), neu_saldo=request.args.get("saldo", ""))
 
     # --- Autoabrechnung ---------------------------------------------------------------------------
@@ -545,43 +543,23 @@ def create_ui(api: ApiClient, zugang: Zugang | None = None, geheimnis: str | Non
 
     @app.route("/kontobuch")
     def kontobuch():
-        """Kontobuch je Revolut-Konto und Monat, mit Abhakliste zum Vergleich mit dem Kontoauszug."""
+        """Kontobuch des Revolut-Kontos je Monat, mit Abhakliste zum Vergleich mit dem Kontoauszug."""
         if not status().eingerichtet:
             return redirect(url_for("personen"))
-        k = api.get("kontobuch", KontobuchDTO, konto=request.args.get("konto", "haupt"),
-                    monat=request.args.get("monat"))           # fehlt = offener Monat, "" = alle Monate
-        return render_template("kontobuch.html", start=k.start, zeilen=k.zeilen, konto=k.konto, monat=k.monat,
-                               monate=status().monate, konten={**KONTEN, "beide": "beide zusammen"},
-                               startmonat=k.startmonat, soll=k.soll, ist=k.ist, offen=k.offen)
+        k = api.get("kontobuch", KontobuchDTO, monat=request.args.get("monat"))   # fehlt = offener Monat, "" = alle
+        return render_template("kontobuch.html", start=k.start, zeilen=k.zeilen, monat=k.monat,
+                               monate=status().monate, startmonat=k.startmonat, stand=k.stand,
+                               spendentopf=k.spendentopf)
 
     @app.post("/kontobuch/haken")
     def kontobuch_haken():
         """Wird beim Anklicken eines Hakens im Hintergrund aufgerufen (ohne die Seite neu zu laden)."""
         try:
-            api.put("kontobuch/haken", HakenDTO(request.form["konto"], request.form["tabelle"], int(request.form["nr"]),
+            api.put("kontobuch/haken", HakenDTO(request.form["tabelle"], int(request.form["nr"]),
                                                 request.form.get("an") == "1"))
             return {"ok": True}
         except ApiFehler as f:
             return {"ok": False, "fehler": str(f)}, 409
-
-    @app.post("/kontobuch/uebertrag")
-    def uebertrag():
-        zurueck = request.form.get("zurueck") or url_for("kontobuch", konto="spenden")
-        try:
-            meldung(api.post("uebertraege", UebertragDTO(
-                datum=request.form.get("datum", ""), betrag=request.form.get("betrag", ""),
-                richtung=request.form.get("richtung", "hin"), notiz=request.form.get("notiz", ""))))
-        except ApiFehler as f:
-            flash(f"Nicht gespeichert: {f}", "fehler")
-        return redirect(zurueck)
-
-    @app.post("/kontobuch/uebertrag/<int:nr>/loeschen")
-    def uebertrag_loeschen(nr):
-        try:
-            meldung(api.delete(pfad("uebertraege", nr)))
-        except ApiFehler as f:
-            flash(str(f), "fehler")
-        return redirect(request.form.get("zurueck") or url_for("kontobuch", konto="spenden"))
 
     @app.route("/protokoll")
     def protokoll():

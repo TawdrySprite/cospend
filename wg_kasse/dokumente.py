@@ -339,8 +339,8 @@ def monatsbericht_pdf(buch: Kassenbuch, monat: str, offen: bool, alle_monate: li
     zeilen = [[n, betrag_zelle(vorher[n]), veraenderung_zelle(nachher[n] - vorher[n]), betrag_zelle(nachher[n], True)]
               for n in personen + [SPENDENTOPF]]
     pdf.tabelle(["Person", "Ende Vormonat", "Veränderung", f"Stand Ende {monat}"], zeilen, [70, 38, 38, 40], {1, 2, 3})
-    pdf.absatz(f"Auf dem Revolut-Konto (Hauptkonto + Spenden-Unterkonto) müssen Ende {name} "
-               f"{anzeigen(erwarteter_revolut_stand(buch, monat))} liegen, davon im Spenden-Unterkonto "
+    pdf.absatz(f"Auf dem Revolut-Konto müssen Ende {name} "
+               f"{anzeigen(erwarteter_revolut_stand(buch, monat))} liegen, davon Spendentopf "
                f"{anzeigen(nachher[SPENDENTOPF])}.", 10, DUNKEL)
     pdf.absatz("Plus = Guthaben, Minus = Schulden. Beträge auf Cent gerundet; das Programm rechnet exakt, "
                "die Summe der gerundeten Werte kann daher um wenige Cent abweichen.")

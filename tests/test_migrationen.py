@@ -87,6 +87,31 @@ def test_datenbank_aus_version_1_1_ohne_schema_version(tmp_path):
     d.close()
 
 
+def test_migration_6_entfernt_das_spenden_unterkonto(tmp_path):
+    """Stand von 2.2: Überträge, Startbestand des Unterkontos und Haken mit Spalte konto. Danach ist alles
+    Unterkonto-Zeug weg, die übrigen Haken bleiben gültig."""
+    pfad = tmp_path / "v22.db"
+    d = roh(pfad)
+    mig.aktualisieren(d, ":memory:", [m for m in mig.MIGRATIONEN if m.nummer <= 5])
+    d.execute("INSERT INTO einstellungen VALUES ('startmonat', '2027-01'), ('unterkonto_start', '70')")
+    d.execute("INSERT INTO personen VALUES ('Anna', '0', '2027-01', NULL, NULL)")
+    d.execute("INSERT INTO zahlungen (person, datum, betrag) VALUES ('Anna', '2027-01-05', '63')")
+    d.execute("INSERT INTO uebertraege (datum, betrag) VALUES ('2027-01-06', '20')")
+    d.execute("INSERT INTO kontobuch_haken VALUES ('haupt', 'zahlungen', 1, '2027-01-05', '63'), "
+              "('haupt', 'uebertraege', 1, '2027-01-06', '-20'), ('spenden', 'uebertraege', 1, '2027-01-06', '20')")
+    d.commit()
+    d.close()
+
+    d = dbm.oeffnen(str(pfad))
+    assert mig.ausgefuehrt(d) == ALLE
+    assert not mig.tabelle_gibt_es(d, "uebertraege")
+    assert dbm.einstellung(d, "unterkonto_start") is None
+    assert mig.spalten(d, "kontobuch_haken") == ["tabelle", "nr", "datum", "betrag"]
+    assert [z["abgehakt"] for z in dbm.kontobuch(d)[1]] == [True]              # Haken der Zahlung bleibt
+    assert len(sicherungen(tmp_path)) == 1
+    d.close()
+
+
 def test_zweites_oeffnen_aendert_nichts(tmp_path):
     pfad = str(tmp_path / "k.db")
     d = dbm.oeffnen(pfad)

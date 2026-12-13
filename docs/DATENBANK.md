@@ -29,7 +29,6 @@ Wie man es ändert, steht in [SCHEMA_AENDERN.md](SCHEMA_AENDERN.md).
 |---|---|
 | `startmonat` | erster Monat der Kasse (`JJJJ-MM`); ohne ihn gilt die Kasse als „nicht eingerichtet“ |
 | `spendentopf_start` | Spendentopf zum Start (Bruch-Text) |
-| `unterkonto_start` | davon auf dem Spenden-Unterkonto zum Start (nur fürs Kontobuch) |
 
 *Warum eine Schlüssel-Wert-Tabelle?* Für einzelne Werte braucht man keine eigene Tabelle. Ein neuer Wert
 braucht deshalb auch keine Schemaänderung.
@@ -106,9 +105,9 @@ Monat **exakt** rückgängig, mit den Anteilen von damals. Jeder Eintrag lässt 
 
 ### Revolut-Kontobuch
 
-**`uebertraege`**: `id, datum, betrag, notiz`. Geld zwischen Hauptkonto und Spenden-Unterkonto (+ = hin,
-− = zurück). Ändert keinen Kontostand, nur das Kontobuch.
-**`kontobuch_haken`**: `konto, tabelle, nr, datum, betrag`. „Diese Zeile stimmt mit dem Auszug.“ *Warum werden
+Es gibt **ein** Revolut-Konto; der Spendentopf ist nur der Teil des Kontostands, der Spendengeld ist.
+(Bis 13.12.2026 gab es ein Spenden-Unterkonto mit Überträgen; Migration 6 hat das entfernt.)
+**`kontobuch_haken`**: `tabelle, nr, datum, betrag`. Eine Kontobuch-Zeile ist durch `tabelle` + `nr` eindeutig. „Diese Zeile stimmt mit dem Auszug.“ *Warum werden
 Datum und Betrag mitgespeichert?* Ändert sich die Zeile später, passt der Haken nicht mehr und gilt als offen.
 So hakt man nichts ab, was man nicht wirklich verglichen hat.
 
@@ -142,3 +141,4 @@ gelaufen sind (seit v2.0). Siehe [SCHEMA_AENDERN.md](SCHEMA_AENDERN.md).
 | 3 | Platzhalter-Kategorie „(ohne Kategorie)“ | 1.0.0 |
 | 4 | `kategorien.fahrtenbuch` | 1.1.0 |
 | 5 | `ausgaben.datum` (Tag bei Spendenausgaben) | 2.1.0 |
+| 6 | kein Spenden-Unterkonto mehr: Tabelle `uebertraege`, Einstellung `unterkonto_start` und Spalte `kontobuch_haken.konto` entfernt | 2.3.0 |

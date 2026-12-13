@@ -27,7 +27,7 @@ from fractions import Fraction
 SPENDENTOPF = "Spendentopf"
 # Platzhalter-Kategorie für Spendenausgaben, die in keine Kategorie passen (zählen in keiner Statistik).
 OHNE_KATEGORIE = "(ohne Kategorie)"
-# Auswahl bei „Wer hat bezahlt“: Geld ging direkt vom Spenden-Unterkonto weg, niemand hat ausgelegt
+# Auswahl bei „Wer hat bezahlt“: Geld ging direkt vom Revolut-Konto weg, niemand hat ausgelegt
 # (niemand bekommt etwas erstattet, nur der Spendentopf wird kleiner).
 DIREKT_VOM_KONTO = "Spendenkonto (direkt)"
 
@@ -177,7 +177,7 @@ class Zahlung:
 
 @dataclass
 class Spende:
-    """Plus = Spende eingegangen. Minus = Auszahlung direkt vom Spenden-Unterkonto
+    """Plus = Spende eingegangen. Minus = Auszahlung direkt vom Revolut-Konto
     (erscheint unter „Spendenausgaben“, optional mit Kategorie für die Statistik)."""
     datum: date
     betrag: Fraction
@@ -327,7 +327,7 @@ def posten_aus_zahlung(z: Zahlung) -> list[Posten]:
 
 
 def posten_aus_spende(s: Spende) -> list[Posten]:
-    # Minus = Auszahlung direkt vom Spenden-Unterkonto: der Spendentopf wird kleiner,
+    # Minus = Auszahlung direkt vom Revolut-Konto: der Spendentopf wird kleiner,
     # und (siehe erwarteter_revolut_stand) das Revolut-Konto genauso.
     art = "Spende" if s.betrag > 0 else "Auszahlung aus Spenden"
     return [Posten(SPENDENTOPF, s.betrag, monat_von(s.datum), art, s.kategorie, s.zweck)]
@@ -437,7 +437,7 @@ def kontostaende(buch: Kassenbuch, bis_monat: str | None = None) -> dict[str, Fr
 
 
 def erwarteter_revolut_stand(buch: Kassenbuch, bis_monat: str | None = None) -> Fraction:
-    """So viel muss auf dem Revolut-Konto liegen (Hauptkonto + Spenden-Unterkonto).
+    """So viel muss auf dem Revolut-Konto liegen (der Spendentopf ist ein Teil davon).
     Wird absichtlich NICHT aus den Posten berechnet, sondern direkt aus dem,
     was wirklich über das Konto gelaufen ist. Nur so ist es eine echte Kontrolle."""
     def bis(datum: date) -> bool:

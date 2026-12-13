@@ -256,10 +256,8 @@ def test_spendenausgaben_erstattet_und_spendenkonto_direkt(kasse):
     for maske in ("ausgaben", "geldeingaenge"):
         oeffnen(kasse, maske)
         assert "Noch nichts" in kasse.inner_text("main"), maske
-    kasse.goto(kasse.url_basis + "/kontobuch?konto=spenden")         # direkt vom Spenden-Unterkonto
-    assert "Auszahlung aus Spenden" in kasse.inner_text("#kontobuch")
-    kasse.goto(kasse.url_basis + "/kontobuch")                         # Hauptkonto: nichts davon
-    assert "Auszahlung aus Spenden" not in kasse.inner_text("#kontobuch")
+    kasse.goto(kasse.url_basis + "/kontobuch")                         # direkt vom Revolut-Konto
+    assert kasse.locator("#kontobuch tr:has-text('Auszahlung aus Spenden')").count() == 1
 
 
 def test_alte_adresse_landet_in_der_neuen_maske(kasse):

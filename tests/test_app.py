@@ -79,10 +79,10 @@ def test_zahlungen_mit_tag(client):
                                                    "spende": [""], "kategorie": [""], "notiz": ["Vorauszahlung"]})
     z = dbm.laden(dbm.oeffnen(client.db_pfad)).zahlungen[0]
     assert z.datum.isoformat() == "2027-01-03" and z.betrag == 63
-    seite = client.get("/kontobuch?konto=beide").get_data(as_text=True)
-    assert "192,50 €" in seite                                     # 50 − 20,50 + 100 + 63
-    seite = client.get("/kontobuch").get_data(as_text=True)         # Hauptkonto, offener Monat
-    assert "92,50 €" in seite and "192,50 €" not in seite           # Spendentopf (100) liegt auf dem Unterkonto
+    seite = client.get("/kontobuch").get_data(as_text=True)
+    soll = seite.split('id="soll-stand"')[1].split("</table>")[0]   # Soll-Kontostand auf einen Blick
+    assert '<td class="zahl gewaehlt">192,50 €</td>' in soll        # 50 − 20,50 + 100 + 63
+    assert "100,00 €" in soll and "92,50 €" in soll                 # davon Spendentopf, davon übrige Kasse
 
 
 def test_uebersicht_und_abschluss(client):

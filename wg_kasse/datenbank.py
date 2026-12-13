@@ -620,7 +620,7 @@ def _vorpruefen(db, e):
         raise Fehler(f"Unbekannte Eintragsart: {e!r}")
     if e.betrag == 0:
         raise Fehler("Der Betrag ist 0.")
-    # Spende mit Minus = Auszahlung direkt vom Spenden-Unterkonto (niemand hat ausgelegt).
+    # Spende mit Minus = Auszahlung direkt vom Revolut-Konto (niemand hat ausgelegt).
     if isinstance(e, Einnahme) and e.betrag < 0:
         raise Fehler("Einnahmen müssen positiv sein.")
     if isinstance(e, Ausgabe):
@@ -835,102 +835,53 @@ def eintraege_im_monat(db, tabelle: str, monat: str) -> list[dict]:
     return [dict(z) for z in db.execute(sql, (monat,))]
 
 
-# --- Kontobuch: die Bewegungen auf den beiden Revolut-Konten ------------------------------------
+# --- Kontobuch: die Bewegungen auf dem Revolut-Konto ------------------------------------------
 #
-# Bei Revolut gibt es zwei Konten mit je eigenem Auszug:
-#   Hauptkonto        – Zahlungen, Einnahmen, eingehende Spenden (alles landet erst hier)
-#   Spenden-Unterkonto – Auszahlungen „direkt vom Konto“ (Spendenausgaben)
-# Dazwischen schiebt der Kassenwart Geld hin und her (Überträge). Überträge ändern an keinem
-# Kontostand etwas – sie sind nur da, damit beide Auszüge Zeile für Zeile verglichen werden können.
-
-KONTEN = {"haupt": "Hauptkonto", "spenden": "Spenden-Unterkonto"}
-
-
-def unterkonto_start(db) -> Fraction:
-    """Was zum Start auf dem Spenden-Unterkonto lag (ohne Angabe: der Startwert des Spendentopfs)."""
-    return Fraction(einstellung(db, "unterkonto_start", einstellung(db, "spendentopf_start", "0")))
-
-
-def unterkonto_start_setzen(db, betrag: Fraction):
-    with schreiben(db):
-        alt = einstellung(db, "unterkonto_start")
-        db.execute("INSERT OR REPLACE INTO einstellungen (schluessel, wert) VALUES ('unterkonto_start', ?)", (str(Fraction(betrag)),))
-        _protokoll(db, "Startbestand Spenden-Unterkonto", "Einrichtung", alt, str(Fraction(betrag)))
-
-
-def uebertrag_eintragen(db, datum: date, betrag: Fraction, notiz: str = "") -> int:
-    """Übertrag zwischen den Revolut-Konten: + = Hauptkonto → Spenden-Unterkonto, − = zurück."""
-    if betrag == 0:
-        raise Fehler("Der Betrag ist 0.")
-    pruefe_offen(db, monat_von(datum))
-    with schreiben(db):
-        nr = db.execute("INSERT INTO uebertraege (datum, betrag, notiz) VALUES (?, ?, ?)",
-                        (datum.isoformat(), str(Fraction(betrag)), notiz)).lastrowid
-        _protokoll(db, "eingetragen", f"uebertraege #{nr}", neu=_zeile(db, "uebertraege", nr))
-    return nr
-
-
-def uebertrag_loeschen(db, nr: int):
-    alt = _zeile(db, "uebertraege", nr)
-    if alt is None:
-        raise Fehler(f"Übertrag #{nr} gibt es nicht.")
-    pruefe_offen(db, alt["datum"][:7])
-    with schreiben(db):
-        db.execute("DELETE FROM uebertraege WHERE id = ?", (nr,))
-        db.execute("DELETE FROM kontobuch_haken WHERE tabelle = 'uebertraege' AND nr = ?", (nr,))
-        _protokoll(db, "gelöscht", f"uebertraege #{nr}", alt=alt)
+# Es gibt ein Revolut-Konto. Der Spendentopf ist nur eine Zahl im Programm (wie viel vom Kontostand
+# Spendengeld ist), kein eigenes Konto. Eine Zeile ist durch (tabelle, nr) eindeutig.
 
 
 def _kontobuch_zeilen(db) -> list[dict]:
-    """Alle Bewegungen beider Konten (ohne Saldo), jede mit konto, tabelle, nr."""
+    """Alle Bewegungen auf dem Revolut-Konto (ohne Saldo), jede mit tabelle, nr (= Schlüssel fürs Abhaken)."""
     zeilen = []
 
-    def zeile(konto, tabelle, nr, datum, wer, art, betrag, text):
-        zeilen.append({"konto": konto, "tabelle": tabelle, "nr": nr, "datum": date.fromisoformat(datum),
+    def zeile(tabelle, nr, datum, wer, art, betrag, text):
+        zeilen.append({"tabelle": tabelle, "nr": nr, "datum": date.fromisoformat(datum),
                        "wer": wer, "art": art, "betrag": Fraction(betrag), "text": text})
 
     for z in db.execute("SELECT * FROM zahlungen"):
-        zeile("haupt", "zahlungen", z["id"], z["datum"], z["person"], "Zahlung", z["betrag"], z["notiz"])
+        zeile("zahlungen", z["id"], z["datum"], z["person"], "Zahlung", z["betrag"], z["notiz"])
     for z in db.execute("SELECT * FROM einnahmen"):
-        zeile("haupt", "einnahmen", z["id"], z["datum"], z["von"], "Einnahme", z["betrag"], z["kommentar"])
+        zeile("einnahmen", z["id"], z["datum"], z["von"], "Einnahme", z["betrag"], z["kommentar"])
     for z in db.execute("SELECT * FROM spenden"):
         if Fraction(z["betrag"]) > 0:
-            zeile("haupt", "spenden", z["id"], z["datum"], z["spender"] or "(anonym)", "Spende", z["betrag"], z["zweck"])
+            zeile("spenden", z["id"], z["datum"], z["spender"] or "(anonym)", "Spende", z["betrag"], z["zweck"])
         else:
-            zeile("spenden", "spenden", z["id"], z["datum"], "", "Auszahlung aus Spenden", z["betrag"],
+            zeile("spenden", z["id"], z["datum"], "", "Auszahlung aus Spenden", z["betrag"],
                   " · ".join(t for t in (z["zweck"], z["kategorie"]) if t))
     for s in db.execute("SELECT * FROM stornos WHERE tabelle IN ('zahlungen', 'spenden', 'einnahmen')"):
         alt = _zeile(db, s["tabelle"], s["eintrag"])
-        konto = "spenden" if s["tabelle"] == "spenden" and Fraction(alt["betrag"]) < 0 else "haupt"
         wer = alt.get("person") or alt.get("spender") or alt.get("von") or ""
-        zeile(konto, "stornos", s["id"], s["datum"], wer, "Storno", -Fraction(alt["betrag"]),
+        zeile("stornos", s["id"], s["datum"], wer, "Storno", -Fraction(alt["betrag"]),
               f"Storno vom {date.fromisoformat(alt['datum']):%d.%m.%Y}: {s['grund']}")
-    for u in db.execute("SELECT * FROM uebertraege"):
-        b = Fraction(u["betrag"])
-        richtung = "Übertrag aufs Spenden-Unterkonto" if b > 0 else "Übertrag zurück aufs Hauptkonto"
-        zeile("haupt", "uebertraege", u["id"], u["datum"], "", richtung, -b, u["notiz"])
-        zeile("spenden", "uebertraege", u["id"], u["datum"], "", richtung, b, u["notiz"])
     return zeilen
 
 
-def kontobuch(db, konto: str | None = None, monat: str | None = None) -> tuple[Fraction, list[dict]]:
-    """Bewegungen nach Datum, mit Saldo nach jeder Zeile und ob sie abgehakt ist.
-    konto: 'haupt', 'spenden' oder None (beide zusammen, dann ohne die Überträge – die heben sich auf).
+def kontobuch(db, monat: str | None = None) -> tuple[Fraction, list[dict]]:
+    """Bewegungen auf dem Revolut-Konto nach Datum, mit Saldo nach jeder Zeile und ob sie abgehakt ist.
     monat: nur dieser Monat; der Startbestand ist dann der Saldo am Ende des Vormonats.
     Rückgabe: (Startbestand, Zeilen)."""
-    gesamt_start = (sum((Fraction(z["startsaldo"]) for z in db.execute("SELECT startsaldo FROM personen")), Fraction(0))
-                    + Fraction(einstellung(db, "spendentopf_start", "0")))
-    start = {None: gesamt_start, "spenden": unterkonto_start(db), "haupt": gesamt_start - unterkonto_start(db)}[konto]
-    zeilen = [z for z in _kontobuch_zeilen(db)
-              if (z["konto"] == konto if konto else z["tabelle"] != "uebertraege")]
+    start = (sum((Fraction(z["startsaldo"]) for z in db.execute("SELECT startsaldo FROM personen")), Fraction(0))
+             + Fraction(einstellung(db, "spendentopf_start", "0")))
+    zeilen = _kontobuch_zeilen(db)
     zeilen.sort(key=lambda z: z["datum"])                  # stabil: gleiche Tage in Eintragsreihenfolge
-    haken = {(h["konto"], h["tabelle"], h["nr"]): (h["datum"], h["betrag"])
+    haken = {(h["tabelle"], h["nr"]): (h["datum"], h["betrag"])
              for h in db.execute("SELECT * FROM kontobuch_haken")}
     saldo = start
     for z in zeilen:
         saldo += z["betrag"]
         z["saldo"] = saldo
-        z["abgehakt"] = haken.get((z["konto"], z["tabelle"], z["nr"])) == (z["datum"].isoformat(), str(z["betrag"]))
+        z["abgehakt"] = haken.get((z["tabelle"], z["nr"])) == (z["datum"].isoformat(), str(z["betrag"]))
     if monat:
         davor = [z for z in zeilen if monat_von(z["datum"]) < monat]
         start = davor[-1]["saldo"] if davor else start
@@ -938,33 +889,25 @@ def kontobuch(db, konto: str | None = None, monat: str | None = None) -> tuple[F
     return start, zeilen
 
 
-def haken_setzen(db, konto: str, tabelle: str, nr: int, abgehakt: bool):
+def haken_setzen(db, tabelle: str, nr: int, abgehakt: bool):
     """Abhakliste im Kontobuch. Gespeichert werden Datum und Betrag der Zeile: Ändern sie sich später,
     ist der Haken weg und die Zeile muss neu verglichen werden."""
     if not abgehakt:
         with schreiben(db):
-            db.execute("DELETE FROM kontobuch_haken WHERE konto = ? AND tabelle = ? AND nr = ?", (konto, tabelle, nr))
+            db.execute("DELETE FROM kontobuch_haken WHERE tabelle = ? AND nr = ?", (tabelle, nr))
         return
-    passend = [z for z in _kontobuch_zeilen(db) if (z["konto"], z["tabelle"], z["nr"]) == (konto, tabelle, nr)]
+    passend = [z for z in _kontobuch_zeilen(db) if (z["tabelle"], z["nr"]) == (tabelle, nr)]
     if not passend:
         raise Fehler("Diese Zeile gibt es im Kontobuch nicht (mehr).")
     z = passend[0]
     with schreiben(db):
-        db.execute("INSERT OR REPLACE INTO kontobuch_haken (konto, tabelle, nr, datum, betrag) VALUES (?, ?, ?, ?, ?)",
-                   (konto, tabelle, nr, z["datum"].isoformat(), str(z["betrag"])))
+        db.execute("INSERT OR REPLACE INTO kontobuch_haken (tabelle, nr, datum, betrag) VALUES (?, ?, ?, ?)",
+                   (tabelle, nr, z["datum"].isoformat(), str(z["betrag"])))
 
 
 def offene_haken(db, monat: str) -> int:
-    """Wie viele Zeilen beider Konten im Monat noch nicht abgehakt sind."""
-    return sum(1 for k in KONTEN for z in kontobuch(db, k, monat)[1] if not z["abgehakt"])
-
-
-def unterkonto_abgleich(db) -> tuple[Fraction, Fraction]:
-    """(Soll, Ist) des Spenden-Unterkontos. Soll = Spendentopf laut Kassenbuch.
-    Ist = Startbestand + Überträge + Auszahlungen direkt vom Konto. Der Unterschied muss noch übertragen werden."""
-    start, zeilen = kontobuch(db, "spenden")
-    ist = zeilen[-1]["saldo"] if zeilen else start
-    return kontostaende(laden(db))[SPENDENTOPF], ist
+    """Wie viele Zeilen im Monat noch nicht abgehakt sind."""
+    return sum(1 for z in kontobuch(db, monat)[1] if not z["abgehakt"])
 
 
 def _zeile(db, tabelle: str, nr: int) -> dict | None:

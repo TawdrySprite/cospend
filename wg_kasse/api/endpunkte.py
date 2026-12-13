@@ -14,11 +14,11 @@ from typing import Callable
 
 from wg_kasse import dienste as d
 from wg_kasse.vertrag import (
-    AendernDTO, AlleVorschauDTO, AnteileDTO, AnteileSetzenDTO, AuswahlDTO, AutoVorschauDTO, BetragDTO,
+    AendernDTO, AlleVorschauDTO, AnteileDTO, AnteileSetzenDTO, AuswahlDTO, AutoVorschauDTO,
     EinrichtungDTO, EndabrechnungDTO, ErledigtDTO, FahrzeugAendernDTO, FahrzeugDetailDTO, FahrzeugEintragDTO, FahrzeugUebersichtDTO,
     GrundDTO, HakenDTO, KategorieAendernDTO, KontobuchDTO, MaskeDTO, MonatDTO, MonatsberichtDTO, NeuePersonDTO,
     NeuesFahrzeugDTO, PersonAendernDTO, PersonenDTO, ProtokollDTO, StartwerteDTO, StatistikDTO, StatusDTO,
-    StornoAnlegenDTO, StornoVorschauDTO, TabellenEingabeDTO, UebersichtDTO, UebertragDTO, ZeitraumDTO,
+    StornoAnlegenDTO, StornoVorschauDTO, TabellenEingabeDTO, UebersichtDTO, ZeitraumDTO,
 )
 
 
@@ -144,9 +144,6 @@ ENDPUNKTE = [
       lambda a: d.einrichtung(a.db, a.db_pfad), EinrichtungDTO),
     E("PUT", "/einrichtung/startwerte", "startwerte", "Einrichtung", "Startmonat und Spendentopf zum Start",
       lambda a: d.einrichten(a.db, a.koerper.startmonat, a.koerper.spendentopf), koerper=StartwerteDTO),
-    E("PUT", "/einrichtung/unterkonto-start", "unterkonto_start", "Einrichtung",
-      "Bestand des Spenden-Unterkontos zum Start",
-      lambda a: d.unterkonto_start_setzen(a.db, a.koerper.betrag), koerper=BetragDTO),
     E("POST", "/personen", "personen_anlegen", "Einrichtung", "Personen anlegen (eingezogen ab dem offenen Monat)",
       lambda a: d.personen_anlegen(a.db, [(p.name, p.startsaldo) for p in a.koerper]), koerper=list[NeuePersonDTO]),
     E("POST", "/kategorien", "kategorien_anlegen", "Einrichtung", "Kategorien anlegen",
@@ -216,18 +213,12 @@ ENDPUNKTE = [
     # --- Berichte ----------------------------------------------------------------------------------
     E("GET", "/statistik", "statistik", "Berichte", "Statistik der letzten 12 Monate",
       lambda a: d.statistik(a.db), StatistikDTO),
-    E("GET", "/kontobuch", "kontobuch", "Berichte", "Kontobuch je Revolut-Konto mit Abhakliste",
-      lambda a: d.kontobuch(a.db, a.a("konto", "haupt"), a.a("monat")), KontobuchDTO,
-      abfrage=[Parameter("konto", "haupt, spenden oder beide"),
-               Parameter("monat", "Monat JJJJ-MM; fehlt = offener Monat; leer = alle Monate")]),
+    E("GET", "/kontobuch", "kontobuch", "Berichte", "Kontobuch des Revolut-Kontos mit Abhakliste",
+      lambda a: d.kontobuch(a.db, a.a("monat")), KontobuchDTO,
+      abfrage=[Parameter("monat", "Monat JJJJ-MM; fehlt = offener Monat; leer = alle Monate")]),
     E("PUT", "/kontobuch/haken", "haken", "Berichte", "Zeile im Kontobuch abhaken / Haken entfernen",
-      lambda a: d.haken_setzen(a.db, a.koerper.konto, a.koerper.tabelle, a.koerper.nr, a.koerper.an),
+      lambda a: d.haken_setzen(a.db, a.koerper.tabelle, a.koerper.nr, a.koerper.an),
       koerper=HakenDTO),
-    E("POST", "/uebertraege", "uebertrag", "Berichte", "Übertrag zwischen Hauptkonto und Spenden-Unterkonto",
-      lambda a: d.uebertrag_eintragen(a.db, a.koerper.datum, a.koerper.betrag, a.koerper.richtung, a.koerper.notiz),
-      koerper=UebertragDTO),
-    E("DELETE", "/uebertraege/<int:nr>", "uebertrag_loeschen", "Berichte", "Übertrag löschen",
-      lambda a: d.uebertrag_loeschen(a.db, a.pfad["nr"])),
     E("GET", "/protokoll", "protokoll", "Berichte", "Protokoll aller Änderungen, neueste zuerst (höchstens 300)",
       lambda a: d.protokoll(a.db, a.a("aktion", ""), a.a("monat", ""), a.a("suche", "")), ProtokollDTO,
       abfrage=[Parameter("aktion", "nur diese Aktion"), Parameter("monat", "geändert im Monat JJJJ-MM"),

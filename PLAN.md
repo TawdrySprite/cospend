@@ -147,6 +147,11 @@ auf das Konto kam oder es verlassen hat, sortiert nach Datum.
   (ändern keinen Kontostand). Das Kontobuch zeigt Hauptkonto und Spenden-Unterkonto getrennt, mit
   Monatsauswahl und **Abhakliste**, und nennt, wie viel noch übertragen werden muss
   (Soll = Spendentopf, Ist = Startbestand Unterkonto + Überträge + Auszahlungen direkt vom Konto).
+  *Geändert am 13.12.2026:* Es gibt nur **ein** Revolut-Konto. Der Spendentopf ist nur eine Zahl im
+  Programm (der Teil des Kontostands, der Spendengeld ist), kein eigenes Konto. Überträge, Startbestand
+  des Unterkontos und der Hinweis „noch X € übertragen“ sind entfallen. Das Kontobuch ist eine einzige
+  Liste (neueste Buchung oben) und zeigt oben den Soll-Kontostand: Revolut-Konto gesamt, davon
+  Spendentopf, davon übrige Kasse.
 - Ausgaben, die jemand privat ausgelegt hat, stehen **nicht** im Kontobuch, weil sie das Konto
   nicht berühren. Sie wirken nur auf die Kontostände der Personen.
 - Später (Phase „später“): Revolut-Auszug als CSV einlesen. Das Programm hakt dann automatisch ab,
@@ -357,8 +362,8 @@ Geklärt:
 - Micra: siehe Abschnitt 5.
 - Startdatum, Startsalden und Startwert des Spendentopfs werden beim Einrichten eingetragen.
 - Spender und Zweck sind optional, denn Spenden können auch anonym sein (z. B. von Gästen).
-- Auf dem Revolut-Konto gibt es keine Gebühren und Zinsen. Umbuchungen zwischen Hauptkonto und
-  Spenden-Unterkonto werden seit 02.12.2026 als Überträge im Kontobuch erfasst (siehe oben).
+- Auf dem Revolut-Konto gibt es keine Gebühren und Zinsen. Ein Spenden-Unterkonto gibt es seit
+  13.12.2026 nicht mehr (siehe oben).
 - Fahrzeuge werden unter Auto → „+ Neues Fahrzeug“ angelegt; die Kategorie heißt ohne Angabe „Auto (Name)“.
   Auf der Fahrzeugseite unter „Bearbeiten…“: Name (Kategorie „Auto (Name)“ wandert mit), Halter, Verschleiß
   (gelten ab der nächsten Abrechnung), km-Stand zu Beginn (nur ohne Fahrten), Löschen (nur ohne Einträge).

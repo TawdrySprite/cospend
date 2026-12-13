@@ -85,7 +85,7 @@ POST /api/v1/monate/2027-01/abschluss
 | Monate | Monatsbericht, Abschluss, Wieder-Öffnen, Excel, PDF, Bilder |
 | Einträge | Masken lesen/speichern/ändern, löschen, Storno-Vorschau, stornieren |
 | Anteile | lesen, setzen, zurücknehmen |
-| Einrichtung | Startwerte, Unterkonto, Personen/Kategorien/Fahrzeuge anlegen, Kategorien ändern, Fahrzeug ändern (`PATCH /fahrzeuge/{name}`, seit 2.2) – die Oberfläche hat seit 2.2 keine Seite „Einrichtung“ mehr, die API-Gruppe heißt aus Verträglichkeit weiter so |
+| Einrichtung | Startwerte, Personen/Kategorien/Fahrzeuge anlegen, Kategorien ändern, Fahrzeug ändern (`PATCH /fahrzeuge/{name}`, seit 2.2) – die Oberfläche hat seit 2.2 keine Seite „Einrichtung“ mehr, die API-Gruppe heißt aus Verträglichkeit weiter so |
 | Personen | Liste, ändern, löschen, Auszug, Endabrechnung |
 | Fahrzeuge | Einträge, Vorschau, Abrechnen, Aufheben, Export, gemeinsame Abrechnung |
-| Berichte | Statistik, Kontobuch, Haken, Überträge, Protokoll |
+| Berichte | Statistik, Kontobuch, Haken, Protokoll |

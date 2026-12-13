@@ -15,11 +15,11 @@
 {% if personen and kategorien %}
 <form method="post">
   <input type="hidden" name="monat" value="{{ monat }}">
-  {# alle Kategorie-Spalten gleich breit (Wunsch der WG, v1.1) – so breit, dass der längste Name hineinpasst #}
-  {% set breite = [7, (kategorien|map("length")|max) * 0.62 + 1.5]|max %}
-  <table class="eingabe anteile" style="table-layout:fixed;width:{{ 10 + kategorien|length * breite }}em">
-    <colgroup><col style="width:10em">{% for k in kategorien %}<col style="width:{{ breite }}em">{% endfor %}</colgroup>
-    <thead><tr><th>Person</th>{% for k in kategorien %}<th style="white-space:normal;text-align:center">{{ k }}</th>{% endfor %}</tr></thead>
+  {# alle Kategorie-Spalten gleich breit (Wunsch der WG, v1.1), aber schmal wie in der Statistik:
+     lange Namen brechen in 2 Zeilen um (an Leerzeichen, sonst mit Silbentrennung) #}
+  <table class="eingabe anteile" style="table-layout:fixed;width:{{ 8 + kategorien|length * 7 }}em">
+    <colgroup><col style="width:8em">{% for k in kategorien %}<col style="width:7em">{% endfor %}</colgroup>
+    <thead><tr><th>Person</th>{% for k in kategorien %}<th class="zahl" style="white-space:normal;hyphens:auto;overflow-wrap:break-word;vertical-align:bottom">{{ k }}</th>{% endfor %}</tr></thead>
     <tbody>
     {% for p in personen %}
       <tr><td style="padding:5px 8px">{{ p }}</td>

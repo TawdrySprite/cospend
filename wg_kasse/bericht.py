@@ -381,9 +381,9 @@ def monatsuebersicht_excel(buch: Kassenbuch, monat: str, offen: bool, alle_monat
         z += 1
     z += 1
     revolut = erwarteter_revolut_stand(buch, monat)
-    b.cell(z, 1, f"Revolut-Konto Ende {monat} (Hauptkonto + Spenden-Unterkonto)").font = Font(bold=True)
+    b.cell(z, 1, f"Revolut-Konto Ende {monat}").font = Font(bold=True)
     _euro_zelle(b, z, 4, revolut, fett=True)
-    b.cell(z + 1, 1, "davon Spenden-Unterkonto")
+    b.cell(z + 1, 1, "davon Spendentopf")
     _euro_zelle(b, z + 1, 4, nachher[SPENDENTOPF])
     b.cell(z + 3, 1, "Hinweis: Die Beträge sind auf Cent gerundet. Das Programm rechnet exakt; die Summe der "
                      "gerundeten Werte kann daher um wenige Cent vom Revolut-Stand abweichen.").font = Font(italic=True)

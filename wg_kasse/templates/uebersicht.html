@@ -20,8 +20,8 @@
 {% if kontrollfehler %}
   <div class="meldung fehler">{{ kontrollfehler }}</div>
 {% else %}
-  <p>Auf dem Revolut-Konto (Hauptkonto + Spenden-Unterkonto) müssen jetzt <b>{{ revolut|euro }}</b> liegen,
-     davon im Spenden-Unterkonto <b>{{ topf_jetzt|euro }}</b>.</p>
+  <p>Auf dem Revolut-Konto müssen jetzt <b>{{ revolut|euro }}</b> liegen,
+     davon Spendentopf <b>{{ topf_jetzt|euro }}</b>.</p>
   <p class="hinweis">Die einzelnen Kontostände sind exakt (auch Bruchteile von Cents). Addiert man die gerundeten
      Anzeigewerte von Hand, kann die Summe um wenige Cent abweichen.</p>
 {% endif %}
@@ -36,11 +36,7 @@
 </table>
 <p>{% if offene_haken %}<span class="hinweis">Kontobuch:</span> <b>{{ offene_haken }}</b> Buchung(en) in {{ offener_monat }}
      noch nicht mit Revolut abgehakt – <a href="{{ url_for('kontobuch') }}">zum Kontobuch</a>.
-   {% else %}<span class="hinweis">Kontobuch:</span> alle Buchungen in {{ offener_monat }} abgehakt ✓{% endif %}
-   {% if unterkonto_diff >= 0.005 %}<br>Noch <b>{{ unterkonto_diff|euro }}</b> aufs Spenden-Unterkonto übertragen –
-     <a href="{{ url_for('kontobuch', konto='spenden') }}">Übertrag eintragen</a>.
-   {% elif unterkonto_diff <= -0.005 %}<br>Noch <b>{{ (-unterkonto_diff)|euro }}</b> vom Spenden-Unterkonto zurück aufs
-     Hauptkonto übertragen – <a href="{{ url_for('kontobuch', konto='spenden') }}">Übertrag eintragen</a>.{% endif %}</p>
+   {% else %}<span class="hinweis">Kontobuch:</span> alle Buchungen in {{ offener_monat }} abgehakt ✓{% endif %}</p>
 {% if auto_faellig %}
   <div class="meldung fehler">Quartalsende: <b>Autoabrechnung fällig</b> für {{ auto_faellig|join(", ") }} –
     <a href="{{ url_for('fahrzeuge') }}">jetzt abrechnen</a> (vor dem Abschluss, denn gebucht wird in diesem Monat).</div>
@@ -53,7 +49,7 @@
       onsubmit="return confirm('Monat {{ offener_monat }} wirklich abschließen? Danach ist er gesperrt.')">
   <input type="hidden" name="monat" value="{{ offener_monat }}">
   <p><label><input type="checkbox" name="revolut_verglichen" required>
-     Ich habe den Revolut-Stand verglichen: <b>{{ revolut|euro }}</b> (davon Spenden-Unterkonto {{ topf_jetzt|euro }})</label></p>
+     Ich habe den Revolut-Stand verglichen: <b>{{ revolut|euro }}</b> (davon Spendentopf {{ topf_jetzt|euro }})</label></p>
   <button class="haupt"{% if kontrollfehler %} disabled{% endif %}>Monat {{ offener_monat }} abschließen</button>
 </form>
 {% endblock %}
